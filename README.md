@@ -1,9 +1,9 @@
 
-# MyMDB
-
 <p align="center">
-  <img src="src/MyMdb.app/Assets/Icon.png" alt="MyMDB Logo" width="128" />
+  <img src="src/MyMdb.app/Assets/text-icon.png" alt="MyMDB Logo" width="200" />
 </p>
+
+<hr/>
 
 A fast, lightweight **Android** and **Linux Desktop** viewer for **EMDB (Eric's Movie Database)** collections synced through Google Drive, built with **.NET 10**, **C#**, and **Avalonia UI 12**.
 
