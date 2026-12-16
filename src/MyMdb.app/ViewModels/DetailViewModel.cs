@@ -7,8 +7,11 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MyMdb.app.Services;
 using MyMdb.Core.Models;
+using MyMdb.Core.Parsing;
 
 namespace MyMdb.app.ViewModels;
+
+public sealed record DetailLinkItem(string Label, string DisplayText, Uri NavigateUri);
 
 public sealed partial class DetailViewModel : ViewModelBase
 {
@@ -68,16 +71,10 @@ public sealed partial class DetailViewModel : ViewModelBase
     public string? Certification => Entry.Certification;
     public bool HasCertification => !string.IsNullOrWhiteSpace(Entry.Certification);
 
-    public string? WebLink => Entry.WebLink;
-    public bool HasWebLink => !string.IsNullOrWhiteSpace(Entry.WebLink);
-
-    public string? Location => Entry.Location;
-    public bool HasLocation => !string.IsNullOrWhiteSpace(Entry.Location);
-
-    public string? TrailerUrl => Entry.TrailerUrl;
-    public bool HasTrailer => !string.IsNullOrWhiteSpace(Entry.TrailerUrl);
-
-    public bool HasLinks => HasWebLink || HasLocation || HasTrailer;
+    public IReadOnlyList<DetailLinkItem> Links { get; }
+    public string? PlainLocation { get; }
+    public bool HasPlainLocation => !string.IsNullOrWhiteSpace(PlainLocation);
+    public bool HasLinks => Links.Count > 0 || HasPlainLocation;
 
     public IReadOnlyList<CastMemberViewModel> Cast { get; }
     public bool HasCast => Cast.Count > 0;
@@ -156,6 +153,28 @@ public sealed partial class DetailViewModel : ViewModelBase
         }
 
         WatchStatusLine = string.Join(" · ", status);
+
+        var links = new List<DetailLinkItem>();
+        if (ExternalUri.TryParseHttp(entry.TrailerUrl, out var trailerUri))
+        {
+            links.Add(new DetailLinkItem("Tráiler", entry.TrailerUrl!.Trim(), trailerUri));
+        }
+
+        if (ExternalUri.TryParseHttp(entry.WebLink, out var webUri))
+        {
+            links.Add(new DetailLinkItem("Sitio web", entry.WebLink!.Trim(), webUri));
+        }
+
+        if (ExternalUri.TryParseHttp(entry.Location, out var locationUri))
+        {
+            links.Add(new DetailLinkItem("Ubicación", entry.Location!.Trim(), locationUri));
+        }
+        else if (!string.IsNullOrWhiteSpace(entry.Location))
+        {
+            PlainLocation = entry.Location.Trim();
+        }
+
+        Links = links;
 
         Cast = entry.Cast
             .Select(c => new CastMemberViewModel(c, catalogService))

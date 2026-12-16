@@ -38,7 +38,7 @@ dotnet build src/MyMdb.app.Android/MyMdb.app.Android.csproj -t:Run
 ### Next Steps (Phase 2)
 
 - [ ] Parse `TVSeries/<id>/<id>.dat` on demand to display seasons and episodes inside TV series details.
-- [ ] Make external links (YouTube trailer, streaming URLs) tappable from the detail view.
+- [x] Make external links (YouTube trailer, streaming URLs) tappable from the detail view.
 - [ ] Configure signed `Release` APK builds for standalone installation.
 
 ## Architecture

@@ -163,20 +163,35 @@
             </StackPanel>
 
             <!-- Links -->
-            <StackPanel Margin="16,0" Spacing="4" IsVisible="{Binding HasLinks}">
+            <StackPanel Margin="16,0" Spacing="6" IsVisible="{Binding HasLinks}">
                 <TextBlock Text="Enlaces" FontSize="16" FontWeight="SemiBold" />
-                <SelectableTextBlock Text="{Binding WebLink}"
-                                     IsVisible="{Binding HasWebLink}"
-                                     FontSize="12"
-                                     Opacity="0.8"
-                                     TextWrapping="Wrap" />
-                <SelectableTextBlock Text="{Binding Location}"
-                                     IsVisible="{Binding HasLocation}"
-                                     FontSize="12"
-                                     Opacity="0.8"
-                                     TextWrapping="Wrap" />
-                <SelectableTextBlock Text="{Binding TrailerUrl}"
-                                     IsVisible="{Binding HasTrailer}"
+                <ItemsControl ItemsSource="{Binding Links}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DetailLinkItem">
+                            <HyperlinkButton NavigateUri="{Binding NavigateUri}"
+                                             Padding="0"
+                                             HorizontalAlignment="Left"
+                                             HorizontalContentAlignment="Left">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="{Binding Label}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding DisplayText}"
+                                               FontSize="12"
+                                               Opacity="0.8"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </HyperlinkButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <SelectableTextBlock Text="{Binding PlainLocation}"
+                                     IsVisible="{Binding HasPlainLocation}"
                                      FontSize="12"
                                      Opacity="0.8"
                                      TextWrapping="Wrap" />
