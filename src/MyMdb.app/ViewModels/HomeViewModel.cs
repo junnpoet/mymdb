@@ -19,7 +19,7 @@ public sealed record FilterOption(string? Value, string Label)
 
 public sealed partial class HomeViewModel : ViewModelBase
 {
-    private const int PageSize = 20;
+    private const int PageSize = 21;
     private const int MaxConcurrentPosterDownloads = 6;
 
     private readonly CatalogService _catalogService;
@@ -39,6 +39,9 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial MediaTypeFilter SelectedMediaType { get; set; } = MediaTypeFilter.All;
+
+    [ObservableProperty]
+    public partial bool IsGridView { get; set; } = true;
 
     [ObservableProperty]
     public partial bool IsFilterModalOpen { get; set; }
@@ -94,6 +97,8 @@ public sealed partial class HomeViewModel : ViewModelBase
     public bool IsMoviesSelected => SelectedMediaType == MediaTypeFilter.Movies;
     public bool IsSeriesSelected => SelectedMediaType == MediaTypeFilter.Series;
 
+    public bool IsListView => !IsGridView;
+
     public bool HasActiveFilters => BuildCriteria().HasAdvancedFilters;
     public bool ShowLoadMoreButton => HasMoreItems && !IsLoadingMore;
     public bool SupportsSignOut => _catalogService.SupportsSignOut;
@@ -115,6 +120,8 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     partial void OnHasMoreItemsChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreButton));
     partial void OnIsLoadingMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreButton));
+
+    partial void OnIsGridViewChanged(bool value) => OnPropertyChanged(nameof(IsListView));
 
     partial void OnSelectedMediaTypeChanged(MediaTypeFilter value)
     {
@@ -198,6 +205,12 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     [RelayCommand]
     private Task SearchAsync() => ApplyFiltersAsync();
+
+    [RelayCommand]
+    private void SetViewMode(string mode)
+    {
+        IsGridView = string.Equals(mode, "Grid", StringComparison.OrdinalIgnoreCase);
+    }
 
     [RelayCommand]
     private async Task SetFilterAsync(string filter)

@@ -82,7 +82,7 @@ public sealed partial class MediaItemViewModel : ViewModelBase
 
     private async Task LoadPosterAsync(CancellationToken cancellationToken)
     {
-        var bitmap = await _catalogService.LoadImageAsync("Posters", Entry.MediaFileName, 140, cancellationToken);
+        var bitmap = await _catalogService.LoadImageAsync("Posters", Entry.MediaFileName, 300, cancellationToken);
         if (bitmap is not null)
         {
             await Dispatcher.UIThread.InvokeAsync(() => Poster = bitmap);

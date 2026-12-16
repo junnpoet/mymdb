@@ -27,6 +27,12 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
         </Style>
+        <Style Selector="ListBox#CatalogGrid ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
     </ContentPage.Styles>
 
     <Grid>
@@ -153,22 +159,51 @@
                 </Button>
             </Grid>
 
-            <!-- Row 3: Results counter & error -->
+            <!-- Row 3: Results counter + view mode toggle & error -->
             <StackPanel Grid.Row="3" Spacing="4">
-                <TextBlock Text="{Binding StatusText}"
-                           FontSize="12"
-                           Opacity="0.7"
-                           TextTrimming="CharacterEllipsis" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding StatusText}"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               Opacity="0.7"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1"
+                            Command="{Binding SetViewModeCommand}"
+                            CommandParameter="Grid"
+                            Classes.tab-active="{Binding IsGridView}"
+                            ToolTip.Tip="Vista de cuadrícula"
+                            AutomationProperties.Name="Vista de cuadrícula"
+                            CornerRadius="8"
+                            Padding="10,6">
+                        <PathIcon Width="16"
+                                  Height="16"
+                                  Data="M3,3H8V8H3V3M9.5,3H14.5V8H9.5V3M16,3H21V8H16V3M3,9.5H8V14.5H3V9.5M9.5,9.5H14.5V14.5H9.5V9.5M16,9.5H21V14.5H16V9.5M3,16H8V21H3V16M9.5,16H14.5V21H9.5V16M16,16H21V21H16V16Z" />
+                    </Button>
+                    <Button Grid.Column="2"
+                            Command="{Binding SetViewModeCommand}"
+                            CommandParameter="List"
+                            Classes.tab-active="{Binding IsListView}"
+                            ToolTip.Tip="Vista de lista"
+                            AutomationProperties.Name="Vista de lista"
+                            CornerRadius="8"
+                            Padding="10,6">
+                        <PathIcon Width="16"
+                                  Height="16"
+                                  Data="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z" />
+                    </Button>
+                </Grid>
                 <TextBlock Text="{Binding ErrorMessage}"
                            IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Foreground="IndianRed"
                            TextWrapping="Wrap" />
             </StackPanel>
 
-            <!-- Row 4: Paginated catalog list + Load More footer -->
+            <!-- Row 4: Paginated catalog list / grid + Load More footer -->
             <ScrollViewer Grid.Row="4">
                 <StackPanel Spacing="10">
                     <ListBox Name="CatalogList"
+                             IsVisible="{Binding IsListView}"
                              ItemsSource="{Binding FilteredEntries}"
                              SelectionChanged="CatalogList_SelectionChanged"
                              Padding="0"
@@ -225,6 +260,56 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <ListBox Name="CatalogGrid"
+                             IsVisible="{Binding IsGridView}"
+                             ItemsSource="{Binding FilteredEntries}"
+                             SelectionChanged="CatalogList_SelectionChanged"
+                             Padding="0"
+                             Background="Transparent"
+                             BorderThickness="0">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3"
+                                             ColumnSpacing="10"
+                                             RowSpacing="12" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MediaItemViewModel">
+                                <StackPanel Spacing="6">
+                                    <Border Height="168"
+                                            CornerRadius="8"
+                                            ClipToBounds="True"
+                                            Background="#22808080">
+                                        <Grid>
+                                            <Image Source="{Binding Poster}"
+                                                   Stretch="UniformToFill" />
+                                            <Border IsVisible="{Binding IsWatched}"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Top"
+                                                    Background="#D9990000"
+                                                    CornerRadius="0,0,0,6"
+                                                    Padding="6,2">
+                                                <TextBlock Text="VISTA"
+                                                           FontSize="10"
+                                                           FontWeight="Bold"
+                                                           Foreground="#FFF2F2" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Text="{Binding Title}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               MaxLines="2"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               HorizontalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
