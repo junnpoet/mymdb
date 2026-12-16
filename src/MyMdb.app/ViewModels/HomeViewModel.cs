@@ -7,15 +7,24 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyMdb.app.Services;
+using MyMdb.Core.Filtering;
 using MyMdb.Core.Models;
 
 namespace MyMdb.app.ViewModels;
+
+public sealed record FilterOption(string? Value, string Label)
+{
+    public override string ToString() => Label;
+}
 
 public sealed partial class HomeViewModel : ViewModelBase
 {
     private const int PageSize = 20;
     private const int MaxConcurrentPosterDownloads = 6;
-    private const string AllGenresOption = "Todos los géneros";
+
+    private static readonly FilterOption AllDirectorsOption = new(null, "Todos los directores");
+    private static readonly FilterOption AllGenresOption = new(null, "Todos los géneros");
+    private static readonly FilterOption AllCountriesOption = new(null, "Todos los países");
 
     private readonly CatalogService _catalogService;
     private List<MediaItemViewModel> _allItems = new();
@@ -24,14 +33,39 @@ public sealed partial class HomeViewModel : ViewModelBase
     private CancellationTokenSource? _pageLoadCts;
     private bool _loaded;
 
+    private FilterOption _selectedDirector = AllDirectorsOption;
+    private FilterOption _selectedGenre = AllGenresOption;
+    private FilterOption _selectedCountry = AllCountriesOption;
+    private int? _selectedYear;
+
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string SelectedFilter { get; set; } = "All";
+    public partial MediaTypeFilter SelectedMediaType { get; set; } = MediaTypeFilter.All;
 
     [ObservableProperty]
-    public partial string SelectedGenre { get; set; } = AllGenresOption;
+    public partial bool IsFilterModalOpen { get; set; }
+
+    [ObservableProperty]
+    public partial FilterOption DraftDirector { get; set; } = AllDirectorsOption;
+
+    [ObservableProperty]
+    public partial FilterOption DraftGenre { get; set; } = AllGenresOption;
+
+    [ObservableProperty]
+    public partial FilterOption DraftCountry { get; set; } = AllCountriesOption;
+
+    [ObservableProperty]
+    public partial int MinAvailableYear { get; set; } = 1900;
+
+    [ObservableProperty]
+    public partial int MaxAvailableYear { get; set; } = DateTime.Now.Year;
+
+    [ObservableProperty]
+    public partial int? DraftYear { get; set; }
+
+    public bool HasDraftYear => DraftYear is not null;
 
     [ObservableProperty]
     public partial bool NeedsGoogleDriveAuth { get; set; }
@@ -57,10 +91,17 @@ public sealed partial class HomeViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
 
+    public bool IsAllSelected => SelectedMediaType == MediaTypeFilter.All;
+    public bool IsMoviesSelected => SelectedMediaType == MediaTypeFilter.Movies;
+    public bool IsSeriesSelected => SelectedMediaType == MediaTypeFilter.Series;
+
+    public bool HasActiveFilters => BuildCriteria().HasAdvancedFilters;
     public bool ShowLoadMoreButton => HasMoreItems && !IsLoadingMore;
     public bool SupportsSignOut => _catalogService.SupportsSignOut;
 
-    public ObservableCollection<string> AvailableGenres { get; } = new() { AllGenresOption };
+    public ObservableCollection<FilterOption> AvailableDirectors { get; } = new() { AllDirectorsOption };
+    public ObservableCollection<FilterOption> AvailableGenres { get; } = new() { AllGenresOption };
+    public ObservableCollection<FilterOption> AvailableCountries { get; } = new() { AllCountriesOption };
     public ObservableCollection<MediaItemViewModel> FilteredEntries { get; } = new();
 
     public HomeViewModel()
@@ -76,13 +117,14 @@ public sealed partial class HomeViewModel : ViewModelBase
     partial void OnHasMoreItemsChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreButton));
     partial void OnIsLoadingMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreButton));
 
-    partial void OnSelectedGenreChanged(string value)
+    partial void OnSelectedMediaTypeChanged(MediaTypeFilter value)
     {
-        if (_loaded && !IsLoading && !string.IsNullOrEmpty(value))
-        {
-            _ = ApplyFiltersAsync();
-        }
+        OnPropertyChanged(nameof(IsAllSelected));
+        OnPropertyChanged(nameof(IsMoviesSelected));
+        OnPropertyChanged(nameof(IsSeriesSelected));
     }
+
+    partial void OnDraftYearChanged(int? value) => OnPropertyChanged(nameof(HasDraftYear));
 
     public async Task InitializeAsync()
     {
@@ -158,12 +200,62 @@ public sealed partial class HomeViewModel : ViewModelBase
     [RelayCommand]
     private async Task SetFilterAsync(string filter)
     {
-        if (SelectedFilter == filter)
+        var parsed = filter switch
+        {
+            "Movies" => MediaTypeFilter.Movies,
+            "Series" => MediaTypeFilter.Series,
+            _ => MediaTypeFilter.All,
+        };
+
+        if (SelectedMediaType == parsed)
         {
             return;
         }
 
-        SelectedFilter = filter;
+        SelectedMediaType = parsed;
+        await ApplyFiltersAsync();
+    }
+
+    [RelayCommand]
+    private void OpenFilterModal()
+    {
+        DraftDirector = _selectedDirector;
+        DraftGenre = _selectedGenre;
+        DraftCountry = _selectedCountry;
+        DraftYear = _selectedYear;
+        IsFilterModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelFilterModal()
+    {
+        IsFilterModalOpen = false;
+    }
+
+    [RelayCommand]
+    private void ClearDraftFilters()
+    {
+        DraftDirector = AllDirectorsOption;
+        DraftGenre = AllGenresOption;
+        DraftCountry = AllCountriesOption;
+        DraftYear = null;
+    }
+
+    [RelayCommand]
+    private void ClearDraftYear()
+    {
+        DraftYear = null;
+    }
+
+    [RelayCommand]
+    private async Task ApplyFilterModalAsync()
+    {
+        _selectedDirector = DraftDirector ?? AllDirectorsOption;
+        _selectedGenre = DraftGenre ?? AllGenresOption;
+        _selectedCountry = DraftCountry ?? AllCountriesOption;
+        _selectedYear = DraftYear;
+        IsFilterModalOpen = false;
+        OnPropertyChanged(nameof(HasActiveFilters));
         await ApplyFiltersAsync();
     }
 
@@ -181,6 +273,19 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     public DetailViewModel CreateDetailViewModel(MediaItemViewModel item) =>
         new(item.Entry, _collections, _catalogService);
+
+    private CatalogFilterCriteria BuildCriteria()
+    {
+        return new CatalogFilterCriteria
+        {
+            MediaType = SelectedMediaType,
+            SearchText = SearchText,
+            Director = _selectedDirector.Value,
+            Genre = _selectedGenre.Value,
+            CountryCode = _selectedCountry.Value,
+            Year = _selectedYear,
+        };
+    }
 
     private async Task<bool> LoadCoreAsync(bool forceRefresh)
     {
@@ -200,25 +305,7 @@ public sealed partial class HomeViewModel : ViewModelBase
                 .Select(e => new MediaItemViewModel(e, _catalogService))
                 .ToList();
 
-            var genres = _allItems
-                .SelectMany(e => e.Entry.Genres)
-                .Select(SpanishLabels.Genre)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-
-            AvailableGenres.Clear();
-            AvailableGenres.Add(AllGenresOption);
-            foreach (var genre in genres)
-            {
-                AvailableGenres.Add(genre);
-            }
-
-            if (!AvailableGenres.Contains(SelectedGenre))
-            {
-                SelectedGenre = AllGenresOption;
-            }
-
+            PopulateFilterOptions();
             await ApplyFiltersAsync();
             return true;
         }
@@ -240,6 +327,80 @@ public sealed partial class HomeViewModel : ViewModelBase
         }
     }
 
+    private void PopulateFilterOptions()
+    {
+        var directors = _allItems
+            .SelectMany(e => e.Entry.Directors)
+            .Where(d => !string.IsNullOrWhiteSpace(d))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(d => d, StringComparer.CurrentCultureIgnoreCase)
+            .Select(d => new FilterOption(d, d));
+
+        ReplaceOptions(AvailableDirectors, AllDirectorsOption, directors, ref _selectedDirector);
+
+        var genres = _allItems
+            .SelectMany(e => e.Entry.Genres)
+            .Where(g => !string.IsNullOrWhiteSpace(g))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(g => new FilterOption(g, SpanishLabels.Genre(g)))
+            .OrderBy(o => o.Label, StringComparer.CurrentCultureIgnoreCase);
+
+        ReplaceOptions(AvailableGenres, AllGenresOption, genres, ref _selectedGenre);
+
+        var countries = _allItems
+            .Select(e => e.Entry.CountryCode)
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(c => new FilterOption(c, SpanishLabels.Country(c)))
+            .OrderBy(o => o.Label, StringComparer.CurrentCultureIgnoreCase);
+
+        ReplaceOptions(AvailableCountries, AllCountriesOption, countries, ref _selectedCountry);
+
+        var years = _allItems
+            .Where(e => e.Entry.Year is not null)
+            .Select(e => e.Entry.Year!.Value)
+            .ToList();
+
+        if (years.Count > 0)
+        {
+            MinAvailableYear = years.Min();
+            MaxAvailableYear = years.Max();
+        }
+        else
+        {
+            MinAvailableYear = 1900;
+            MaxAvailableYear = DateTime.Now.Year;
+        }
+
+        if (_selectedYear is { } selectedYear
+            && (selectedYear < MinAvailableYear || selectedYear > MaxAvailableYear))
+        {
+            _selectedYear = null;
+        }
+
+        DraftYear = _selectedYear;
+        OnPropertyChanged(nameof(HasActiveFilters));
+    }
+
+    private static void ReplaceOptions(
+        ObservableCollection<FilterOption> target,
+        FilterOption allOption,
+        IEnumerable<FilterOption> items,
+        ref FilterOption selected)
+    {
+        var previousValue = selected.Value;
+        target.Clear();
+        target.Add(allOption);
+        foreach (var item in items)
+        {
+            target.Add(item);
+        }
+
+        selected = target.FirstOrDefault(o => string.Equals(o.Value, previousValue, StringComparison.OrdinalIgnoreCase))
+            ?? allOption;
+    }
+
     private async Task ApplyFiltersAsync()
     {
         _pageLoadCts?.Cancel();
@@ -247,32 +408,11 @@ public sealed partial class HomeViewModel : ViewModelBase
         _pageLoadCts = new CancellationTokenSource();
         var token = _pageLoadCts.Token;
 
-        var query = SearchText.Trim();
-        IEnumerable<MediaItemViewModel> matches = _allItems;
+        var criteria = BuildCriteria();
+        _filteredAll = _allItems
+            .Where(item => CatalogFilter.Matches(item.Entry, criteria))
+            .ToList();
 
-        matches = SelectedFilter switch
-        {
-            "Movies" => matches.Where(m => !m.IsTvSeries),
-            "Series" => matches.Where(m => m.IsTvSeries),
-            "Watched" => matches.Where(m => m.IsWatched),
-            "Unwatched" => matches.Where(m => !m.IsWatched),
-            _ => matches,
-        };
-
-        if (!string.IsNullOrEmpty(SelectedGenre)
-            && !string.Equals(SelectedGenre, AllGenresOption, StringComparison.Ordinal))
-        {
-            matches = matches.Where(m =>
-                m.Entry.Genres.Any(g => string.Equals(SpanishLabels.Genre(g), SelectedGenre, StringComparison.OrdinalIgnoreCase)));
-        }
-
-        if (!string.IsNullOrEmpty(query))
-        {
-            matches = matches.Where(m =>
-                m.SearchIndex.Contains(query, StringComparison.OrdinalIgnoreCase));
-        }
-
-        _filteredAll = matches.ToList();
         FilteredEntries.Clear();
         HasMoreItems = _filteredAll.Count > 0;
         UpdateStatusText();

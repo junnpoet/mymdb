@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ti="using:Avalonia.Input.TextInput"
+             x:Class="MyMdb.app.Controls.YearWheelPicker">
+    <UserControl.Styles>
+        <Style Selector="TextBox#CenterInput:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#1E1E1E" />
+            <Setter Property="BorderBrush" Value="#1976D2" />
+        </Style>
+        <Style Selector="TextBox#CenterInput:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#1E1E1E" />
+        </Style>
+        <Style Selector="TextBox#CenterInput:focus">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="CaretBrush" Value="White" />
+        </Style>
+    </UserControl.Styles>
+    <Border Name="WheelFrame"
+            Background="#2E2E2E"
+            BorderBrush="#4A4A4A"
+            BorderThickness="1"
+            CornerRadius="8"
+            Height="48"
+            ClipToBounds="True">
+        <Grid>
+            <!-- Center highlight indicator -->
+            <Border Width="68"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Stretch"
+                    Background="#221976D2"
+                    BorderBrush="#881976D2"
+                    BorderThickness="1,0"
+                    IsHitTestVisible="False" />
+
+            <!-- Native horizontal ScrollViewer (inertia handled manually for crisp snapping) -->
+            <ScrollViewer Name="WheelScroll"
+                          HorizontalScrollBarVisibility="Hidden"
+                          VerticalScrollBarVisibility="Disabled"
+                          AllowAutoHide="True"
+                          IsScrollInertiaEnabled="False"
+                          ScrollChanged="WheelScroll_ScrollChanged"
+                          SizeChanged="WheelScroll_SizeChanged"
+                          PointerWheelChanged="WheelScroll_PointerWheelChanged">
+                <StackPanel Name="ItemsStrip"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Stretch" />
+            </ScrollViewer>
+
+            <!-- Numeric edit input (only visible when tapping center item) -->
+            <TextBox Name="CenterInput"
+                     Width="76"
+                     IsVisible="False"
+                     MaxLength="4"
+                     FontSize="18"
+                     FontWeight="Bold"
+                     TextAlignment="Center"
+                     VerticalContentAlignment="Center"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Stretch"
+                     Background="#1E1E1E"
+                     Foreground="White"
+                     CaretBrush="White"
+                     BorderBrush="#1976D2"
+                     BorderThickness="1"
+                     CornerRadius="6"
+                     Padding="2,0"
+                     PlaceholderText="Año"
+                     ti:TextInputOptions.ContentType="Digits"
+                     KeyDown="CenterInput_KeyDown"
+                     LostFocus="CenterInput_LostFocus" />
+        </Grid>
+    </Border>
+</UserControl>

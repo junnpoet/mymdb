@@ -1,0 +1,142 @@
+using MyMdb.Core.Filtering;
+using MyMdb.Core.Models;
+
+namespace MyMdb.Core.Tests;
+
+public sealed class CatalogFilterTests
+{
+    private static MediaEntry MakeEntry(
+        int id,
+        string title,
+        bool isTvSeries = false,
+        int? year = 2020,
+        string? countryCode = "US",
+        IReadOnlyList<string>? genres = null,
+        IReadOnlyList<string>? directors = null,
+        IReadOnlyList<CastMember>? cast = null,
+        string? originalTitle = null) =>
+        new()
+        {
+            Id = id,
+            Title = title,
+            OriginalTitle = originalTitle,
+            IsTvSeries = isTvSeries,
+            Year = year,
+            CountryCode = countryCode,
+            Genres = genres ?? [],
+            Languages = [],
+            Directors = directors ?? [],
+            Writers = [],
+            Composers = [],
+            Cast = cast ?? [],
+        };
+
+    [Fact]
+    public void HasAdvancedFilters_IsFalseWhenNoModalFilterIsSet()
+    {
+        var criteria = new CatalogFilterCriteria
+        {
+            MediaType = MediaTypeFilter.Movies,
+            SearchText = "dune",
+        };
+
+        Assert.False(criteria.HasAdvancedFilters);
+    }
+
+    [Theory]
+    [InlineData("Denis Villeneuve", null, null, null)]
+    [InlineData(null, "Sci-Fi", null, null)]
+    [InlineData(null, null, "AR", null)]
+    [InlineData(null, null, null, 2024)]
+    public void HasAdvancedFilters_IsTrueWhenAnyModalFilterIsSet(
+        string? director,
+        string? genre,
+        string? countryCode,
+        int? year)
+    {
+        var criteria = new CatalogFilterCriteria
+        {
+            Director = director,
+            Genre = genre,
+            CountryCode = countryCode,
+            Year = year,
+        };
+
+        Assert.True(criteria.HasAdvancedFilters);
+    }
+
+    [Fact]
+    public void Matches_FiltersByMediaType()
+    {
+        var movie = MakeEntry(1, "Dune", isTvSeries: false);
+        var series = MakeEntry(2, "Breaking Bad", isTvSeries: true);
+
+        Assert.True(CatalogFilter.Matches(movie, new CatalogFilterCriteria { MediaType = MediaTypeFilter.All }));
+        Assert.True(CatalogFilter.Matches(series, new CatalogFilterCriteria { MediaType = MediaTypeFilter.All }));
+
+        Assert.True(CatalogFilter.Matches(movie, new CatalogFilterCriteria { MediaType = MediaTypeFilter.Movies }));
+        Assert.False(CatalogFilter.Matches(series, new CatalogFilterCriteria { MediaType = MediaTypeFilter.Movies }));
+
+        Assert.False(CatalogFilter.Matches(movie, new CatalogFilterCriteria { MediaType = MediaTypeFilter.Series }));
+        Assert.True(CatalogFilter.Matches(series, new CatalogFilterCriteria { MediaType = MediaTypeFilter.Series }));
+    }
+
+    [Fact]
+    public void Matches_FiltersByDirectorGenreCountryAndYear()
+    {
+        var target = MakeEntry(
+            1,
+            "Relatos salvajes",
+            year: 2014,
+            countryCode: "AR",
+            genres: ["Comedy", "Drama", "Thriller"],
+            directors: ["Damián Szifron"]);
+
+        var other = MakeEntry(
+            2,
+            "Dune",
+            year: 2021,
+            countryCode: "US",
+            genres: ["Sci-Fi", "Drama"],
+            directors: ["Denis Villeneuve"]);
+
+        var criteria = new CatalogFilterCriteria
+        {
+            Director = "damián szifron",
+            Genre = "drama",
+            CountryCode = "ar",
+            Year = 2014,
+        };
+
+        Assert.True(CatalogFilter.Matches(target, criteria));
+        Assert.False(CatalogFilter.Matches(other, criteria));
+    }
+
+    [Fact]
+    public void Matches_CombinesSearchTextWithAdvancedFilters()
+    {
+        var entry = MakeEntry(
+            1,
+            "El secreto de sus ojos",
+            originalTitle: "The Secret in Their Eyes",
+            year: 2009,
+            countryCode: "AR",
+            genres: ["Crime", "Drama"],
+            directors: ["Juan José Campanella"],
+            cast: [new CastMember { Name = "Ricardo Darín", Character = "Benjamín Espósito" }]);
+
+        var matching = new CatalogFilterCriteria
+        {
+            SearchText = "Darín",
+            CountryCode = "AR",
+            Year = 2009,
+        };
+
+        var nonMatchingYear = matching with { Year = 2010 };
+        var nonMatchingText = matching with { SearchText = "Viggo" };
+
+        Assert.True(CatalogFilter.Matches(entry, matching));
+        Assert.False(CatalogFilter.Matches(entry, nonMatchingYear));
+        Assert.False(CatalogFilter.Matches(entry, nonMatchingText));
+    }
+}
