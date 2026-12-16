@@ -22,10 +22,6 @@ public sealed partial class HomeViewModel : ViewModelBase
     private const int PageSize = 20;
     private const int MaxConcurrentPosterDownloads = 6;
 
-    private static readonly FilterOption AllDirectorsOption = new(null, "Todos los directores");
-    private static readonly FilterOption AllGenresOption = new(null, "Todos los géneros");
-    private static readonly FilterOption AllCountriesOption = new(null, "Todos los países");
-
     private readonly CatalogService _catalogService;
     private List<MediaItemViewModel> _allItems = new();
     private List<MediaItemViewModel> _filteredAll = new();
@@ -33,9 +29,9 @@ public sealed partial class HomeViewModel : ViewModelBase
     private CancellationTokenSource? _pageLoadCts;
     private bool _loaded;
 
-    private FilterOption _selectedDirector = AllDirectorsOption;
-    private FilterOption _selectedGenre = AllGenresOption;
-    private FilterOption _selectedCountry = AllCountriesOption;
+    private FilterOption? _selectedDirector;
+    private FilterOption? _selectedGenre;
+    private FilterOption? _selectedCountry;
     private int? _selectedYear;
 
     [ObservableProperty]
@@ -48,13 +44,13 @@ public sealed partial class HomeViewModel : ViewModelBase
     public partial bool IsFilterModalOpen { get; set; }
 
     [ObservableProperty]
-    public partial FilterOption DraftDirector { get; set; } = AllDirectorsOption;
+    public partial string DraftDirectorText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial FilterOption DraftGenre { get; set; } = AllGenresOption;
+    public partial string DraftGenreText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial FilterOption DraftCountry { get; set; } = AllCountriesOption;
+    public partial string DraftCountryText { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial int MinAvailableYear { get; set; } = 1900;
@@ -65,6 +61,9 @@ public sealed partial class HomeViewModel : ViewModelBase
     [ObservableProperty]
     public partial int? DraftYear { get; set; }
 
+    public bool HasDraftDirector => !string.IsNullOrWhiteSpace(DraftDirectorText);
+    public bool HasDraftGenre => !string.IsNullOrWhiteSpace(DraftGenreText);
+    public bool HasDraftCountry => !string.IsNullOrWhiteSpace(DraftCountryText);
     public bool HasDraftYear => DraftYear is not null;
 
     [ObservableProperty]
@@ -99,9 +98,9 @@ public sealed partial class HomeViewModel : ViewModelBase
     public bool ShowLoadMoreButton => HasMoreItems && !IsLoadingMore;
     public bool SupportsSignOut => _catalogService.SupportsSignOut;
 
-    public ObservableCollection<FilterOption> AvailableDirectors { get; } = new() { AllDirectorsOption };
-    public ObservableCollection<FilterOption> AvailableGenres { get; } = new() { AllGenresOption };
-    public ObservableCollection<FilterOption> AvailableCountries { get; } = new() { AllCountriesOption };
+    public ObservableCollection<FilterOption> AvailableDirectors { get; } = new();
+    public ObservableCollection<FilterOption> AvailableGenres { get; } = new();
+    public ObservableCollection<FilterOption> AvailableCountries { get; } = new();
     public ObservableCollection<MediaItemViewModel> FilteredEntries { get; } = new();
 
     public HomeViewModel()
@@ -124,6 +123,9 @@ public sealed partial class HomeViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsSeriesSelected));
     }
 
+    partial void OnDraftDirectorTextChanged(string value) => OnPropertyChanged(nameof(HasDraftDirector));
+    partial void OnDraftGenreTextChanged(string value) => OnPropertyChanged(nameof(HasDraftGenre));
+    partial void OnDraftCountryTextChanged(string value) => OnPropertyChanged(nameof(HasDraftCountry));
     partial void OnDraftYearChanged(int? value) => OnPropertyChanged(nameof(HasDraftYear));
 
     public async Task InitializeAsync()
@@ -219,9 +221,9 @@ public sealed partial class HomeViewModel : ViewModelBase
     [RelayCommand]
     private void OpenFilterModal()
     {
-        DraftDirector = _selectedDirector;
-        DraftGenre = _selectedGenre;
-        DraftCountry = _selectedCountry;
+        DraftDirectorText = _selectedDirector?.Label ?? string.Empty;
+        DraftGenreText = _selectedGenre?.Label ?? string.Empty;
+        DraftCountryText = _selectedCountry?.Label ?? string.Empty;
         DraftYear = _selectedYear;
         IsFilterModalOpen = true;
     }
@@ -235,11 +237,20 @@ public sealed partial class HomeViewModel : ViewModelBase
     [RelayCommand]
     private void ClearDraftFilters()
     {
-        DraftDirector = AllDirectorsOption;
-        DraftGenre = AllGenresOption;
-        DraftCountry = AllCountriesOption;
+        DraftDirectorText = string.Empty;
+        DraftGenreText = string.Empty;
+        DraftCountryText = string.Empty;
         DraftYear = null;
     }
+
+    [RelayCommand]
+    private void ClearDraftDirector() => DraftDirectorText = string.Empty;
+
+    [RelayCommand]
+    private void ClearDraftGenre() => DraftGenreText = string.Empty;
+
+    [RelayCommand]
+    private void ClearDraftCountry() => DraftCountryText = string.Empty;
 
     [RelayCommand]
     private void ClearDraftYear()
@@ -250,9 +261,9 @@ public sealed partial class HomeViewModel : ViewModelBase
     [RelayCommand]
     private async Task ApplyFilterModalAsync()
     {
-        _selectedDirector = DraftDirector ?? AllDirectorsOption;
-        _selectedGenre = DraftGenre ?? AllGenresOption;
-        _selectedCountry = DraftCountry ?? AllCountriesOption;
+        _selectedDirector = ResolveOption(AvailableDirectors, DraftDirectorText);
+        _selectedGenre = ResolveOption(AvailableGenres, DraftGenreText);
+        _selectedCountry = ResolveOption(AvailableCountries, DraftCountryText);
         _selectedYear = DraftYear;
         IsFilterModalOpen = false;
         OnPropertyChanged(nameof(HasActiveFilters));
@@ -280,9 +291,9 @@ public sealed partial class HomeViewModel : ViewModelBase
         {
             MediaType = SelectedMediaType,
             SearchText = SearchText,
-            Director = _selectedDirector.Value,
-            Genre = _selectedGenre.Value,
-            CountryCode = _selectedCountry.Value,
+            Director = _selectedDirector?.Value,
+            Genre = _selectedGenre?.Value,
+            CountryCode = _selectedCountry?.Value,
             Year = _selectedYear,
         };
     }
@@ -336,7 +347,7 @@ public sealed partial class HomeViewModel : ViewModelBase
             .OrderBy(d => d, StringComparer.CurrentCultureIgnoreCase)
             .Select(d => new FilterOption(d, d));
 
-        ReplaceOptions(AvailableDirectors, AllDirectorsOption, directors, ref _selectedDirector);
+        ReplaceOptions(AvailableDirectors, directors, ref _selectedDirector);
 
         var genres = _allItems
             .SelectMany(e => e.Entry.Genres)
@@ -345,7 +356,7 @@ public sealed partial class HomeViewModel : ViewModelBase
             .Select(g => new FilterOption(g, SpanishLabels.Genre(g)))
             .OrderBy(o => o.Label, StringComparer.CurrentCultureIgnoreCase);
 
-        ReplaceOptions(AvailableGenres, AllGenresOption, genres, ref _selectedGenre);
+        ReplaceOptions(AvailableGenres, genres, ref _selectedGenre);
 
         var countries = _allItems
             .Select(e => e.Entry.CountryCode)
@@ -355,7 +366,7 @@ public sealed partial class HomeViewModel : ViewModelBase
             .Select(c => new FilterOption(c, SpanishLabels.Country(c)))
             .OrderBy(o => o.Label, StringComparer.CurrentCultureIgnoreCase);
 
-        ReplaceOptions(AvailableCountries, AllCountriesOption, countries, ref _selectedCountry);
+        ReplaceOptions(AvailableCountries, countries, ref _selectedCountry);
 
         var years = _allItems
             .Where(e => e.Entry.Year is not null)
@@ -383,22 +394,38 @@ public sealed partial class HomeViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasActiveFilters));
     }
 
+    private static FilterOption? ResolveOption(
+        ObservableCollection<FilterOption> options,
+        string? text)
+    {
+        var trimmed = text?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        return options.FirstOrDefault(o =>
+                   string.Equals(o.Label, trimmed, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(o.Value, trimmed, StringComparison.OrdinalIgnoreCase))
+               ?? options.FirstOrDefault(o =>
+                   o.Label.Contains(trimmed, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static void ReplaceOptions(
         ObservableCollection<FilterOption> target,
-        FilterOption allOption,
         IEnumerable<FilterOption> items,
-        ref FilterOption selected)
+        ref FilterOption? selected)
     {
-        var previousValue = selected.Value;
+        var previousValue = selected?.Value;
         target.Clear();
-        target.Add(allOption);
         foreach (var item in items)
         {
             target.Add(item);
         }
 
-        selected = target.FirstOrDefault(o => string.Equals(o.Value, previousValue, StringComparison.OrdinalIgnoreCase))
-            ?? allOption;
+        selected = string.IsNullOrEmpty(previousValue)
+            ? null
+            : target.FirstOrDefault(o => string.Equals(o.Value, previousValue, StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task ApplyFiltersAsync()

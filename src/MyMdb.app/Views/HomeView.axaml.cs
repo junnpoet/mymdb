@@ -1,7 +1,10 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using MyMdb.app.ViewModels;
 
 namespace MyMdb.app.Views;
@@ -13,6 +16,16 @@ public partial class HomeView : ContentPage
     public HomeView()
     {
         InitializeComponent();
+        ConfigureFilterAutoComplete(DirectorFilterBox);
+        ConfigureFilterAutoComplete(GenreFilterBox);
+        ConfigureFilterAutoComplete(CountryFilterBox);
+    }
+
+    private static void ConfigureFilterAutoComplete(AutoCompleteBox box)
+    {
+        box.TextFilter = static (search, item) =>
+            string.IsNullOrWhiteSpace(search)
+            || (item?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) == true);
     }
 
     protected override async void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -67,6 +80,39 @@ public partial class HomeView : ContentPage
         FilterModalOverlay.Padding = occludedHeight > 0
             ? new Thickness(0, 0, 0, occludedHeight)
             : default;
+
+        ReanchorOpenFilterDropdown();
+    }
+
+    private void ReanchorOpenFilterDropdown()
+    {
+        AutoCompleteBox? openBox = DirectorFilterBox.IsDropDownOpen ? DirectorFilterBox
+            : GenreFilterBox.IsDropDownOpen ? GenreFilterBox
+            : CountryFilterBox.IsDropDownOpen ? CountryFilterBox
+            : null;
+
+        if (openBox is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (openBox.IsDropDownOpen)
+            {
+                openBox.IsDropDownOpen = false;
+                openBox.IsDropDownOpen = true;
+            }
+        }, DispatcherPriority.Render);
+    }
+
+    private void FilterAutoCompleteToggle_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string targetName }
+            && this.FindControl<AutoCompleteBox>(targetName) is { } box)
+        {
+            box.IsDropDownOpen = !box.IsDropDownOpen;
+        }
     }
 
     private void SearchBox_KeyDown(object? sender, KeyEventArgs e)

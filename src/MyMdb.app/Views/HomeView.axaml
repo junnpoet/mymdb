@@ -275,23 +275,116 @@
 
                     <StackPanel Spacing="4">
                         <TextBlock Text="Director" Foreground="#DDDDDD" FontSize="12" />
-                        <ComboBox ItemsSource="{Binding AvailableDirectors}"
-                                  SelectedItem="{Binding DraftDirector}"
-                                  HorizontalAlignment="Stretch" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <AutoCompleteBox Name="DirectorFilterBox"
+                                             Grid.Column="0"
+                                             ItemsSource="{Binding AvailableDirectors}"
+                                             Text="{Binding DraftDirectorText}"
+                                             PlaceholderText="Todos los directores"
+                                             FilterMode="Contains"
+                                             MinimumPrefixLength="0"
+                                             MinimumPopulateDelay="0"
+                                             MaxDropDownHeight="240"
+                                             CornerRadius="8"
+                                             HorizontalAlignment="Stretch" />
+                            <Button Grid.Column="1"
+                                    Content="▾"
+                                    IsVisible="{Binding !HasDraftDirector}"
+                                    Tag="DirectorFilterBox"
+                                    Click="FilterAutoCompleteToggle_Click"
+                                    Background="#3A3A3A"
+                                    Foreground="White"
+                                    CornerRadius="8"
+                                    Width="34"
+                                    HorizontalContentAlignment="Center"
+                                    Padding="0,6" />
+                            <Button Grid.Column="1"
+                                    Content="✕"
+                                    IsVisible="{Binding HasDraftDirector}"
+                                    Command="{Binding ClearDraftDirectorCommand}"
+                                    Background="#3A3A3A"
+                                    Foreground="White"
+                                    CornerRadius="8"
+                                    Width="34"
+                                    HorizontalContentAlignment="Center"
+                                    Padding="0,6" />
+                        </Grid>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
                         <TextBlock Text="Género" Foreground="#DDDDDD" FontSize="12" />
-                        <ComboBox ItemsSource="{Binding AvailableGenres}"
-                                  SelectedItem="{Binding DraftGenre}"
-                                  HorizontalAlignment="Stretch" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <AutoCompleteBox Name="GenreFilterBox"
+                                             Grid.Column="0"
+                                             ItemsSource="{Binding AvailableGenres}"
+                                             Text="{Binding DraftGenreText}"
+                                             PlaceholderText="Todos los géneros"
+                                             FilterMode="Contains"
+                                             MinimumPrefixLength="0"
+                                             MinimumPopulateDelay="0"
+                                             MaxDropDownHeight="240"
+                                             CornerRadius="8"
+                                             HorizontalAlignment="Stretch" />
+                            <Button Grid.Column="1"
+                                    Content="▾"
+                                    IsVisible="{Binding !HasDraftGenre}"
+                                    Tag="GenreFilterBox"
+                                    Click="FilterAutoCompleteToggle_Click"
+                                    Background="#3A3A3A"
+                                    Foreground="White"
+                                    CornerRadius="8"
+                                    Width="34"
+                                    HorizontalContentAlignment="Center"
+                                    Padding="0,6" />
+                            <Button Grid.Column="1"
+                                    Content="✕"
+                                    IsVisible="{Binding HasDraftGenre}"
+                                    Command="{Binding ClearDraftGenreCommand}"
+                                    Background="#3A3A3A"
+                                    Foreground="White"
+                                    CornerRadius="8"
+                                    Width="34"
+                                    HorizontalContentAlignment="Center"
+                                    Padding="0,6" />
+                        </Grid>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
                         <TextBlock Text="País" Foreground="#DDDDDD" FontSize="12" />
-                        <ComboBox ItemsSource="{Binding AvailableCountries}"
-                                  SelectedItem="{Binding DraftCountry}"
-                                  HorizontalAlignment="Stretch" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <AutoCompleteBox Name="CountryFilterBox"
+                                             Grid.Column="0"
+                                             ItemsSource="{Binding AvailableCountries}"
+                                             Text="{Binding DraftCountryText}"
+                                             PlaceholderText="Todos los países"
+                                             FilterMode="Contains"
+                                             MinimumPrefixLength="0"
+                                             MinimumPopulateDelay="0"
+                                             MaxDropDownHeight="240"
+                                             CornerRadius="8"
+                                             HorizontalAlignment="Stretch" />
+                            <Button Grid.Column="1"
+                                    Content="▾"
+                                    IsVisible="{Binding !HasDraftCountry}"
+                                    Tag="CountryFilterBox"
+                                    Click="FilterAutoCompleteToggle_Click"
+                                    Background="#3A3A3A"
+                                    Foreground="White"
+                                    CornerRadius="8"
+                                    Width="34"
+                                    HorizontalContentAlignment="Center"
+                                    Padding="0,6" />
+                            <Button Grid.Column="1"
+                                    Content="✕"
+                                    IsVisible="{Binding HasDraftCountry}"
+                                    Command="{Binding ClearDraftCountryCommand}"
+                                    Background="#3A3A3A"
+                                    Foreground="White"
+                                    CornerRadius="8"
+                                    Width="34"
+                                    HorizontalContentAlignment="Center"
+                                    Padding="0,6" />
+                        </Grid>
                     </StackPanel>
 
                     <StackPanel Spacing="6">
