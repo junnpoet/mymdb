@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using MyMdb.Core.DataSources;
 using MyMdb.Core.GoogleDrive;
 using MyMdb.Core.Models;
+using MyMdb.Core.SyncLogs;
 
 namespace MyMdb.app.Services;
 
@@ -23,15 +24,17 @@ public sealed class CatalogService
     private readonly ConcurrentDictionary<string, Bitmap?> _imageCache = new();
 
     public string SourceLabel { get; }
+    public SyncLogStore SyncLogs { get; }
     public bool RequiresAuthentication => _dataSource.RequiresAuthentication;
     public bool SupportsSignOut => _dataSource.SupportsSignOut;
 
     public void SignOut() => _dataSource.SignOut();
 
-    public CatalogService(ICatalogDataSource dataSource, string sourceLabel)
+    public CatalogService(ICatalogDataSource dataSource, string sourceLabel, SyncLogStore? syncLogs = null)
     {
         _dataSource = dataSource;
         SourceLabel = sourceLabel;
+        SyncLogs = syncLogs ?? new SyncLogStore(ResolveDefaultLogPath());
     }
 
     public static void RegisterPlatformFactory(Func<CatalogService> factory)
@@ -46,10 +49,12 @@ public sealed class CatalogService
         string cacheDir,
         InteractiveAuthorizationHandler authorizeHandler)
     {
+        var logDir = Path.GetDirectoryName(tokenPath) ?? cacheDir;
+        var logStore = new SyncLogStore(Path.Combine(logDir, "sync-logs.json"));
         var oauth = new GoogleOAuthClient(SharedHttpClient, config, tokenPath, authorizeHandler);
         var api = new GoogleDriveApiClient(SharedHttpClient);
-        var source = new GoogleDriveCatalogSource(oauth, api, folderId, cacheDir);
-        return new CatalogService(source, "Google Drive");
+        var source = new GoogleDriveCatalogSource(oauth, api, folderId, cacheDir, logStore);
+        return new CatalogService(source, "Google Drive", logStore);
     }
 
     public static CatalogService CreateDefault()
@@ -86,6 +91,14 @@ public sealed class CatalogService
     public Task<Catalog> LoadCatalogAsync(bool forceRefresh = false, CancellationToken cancellationToken = default) =>
         _dataSource.LoadCatalogAsync(forceRefresh, cancellationToken);
 
+    public Task<MediaEntry> UpdateWatchedStatusAsync(
+        int entryId,
+        string entryTitle,
+        bool watched,
+        DateOnly watchedDate,
+        CancellationToken cancellationToken = default) =>
+        _dataSource.UpdateWatchedStatusAsync(entryId, entryTitle, watched, watchedDate, cancellationToken);
+
     public async Task<Bitmap?> LoadImageAsync(
         string subdirectory,
         string? fileName,
@@ -120,6 +133,14 @@ public sealed class CatalogService
         {
             return null;
         }
+    }
+
+    private static string ResolveDefaultLogPath()
+    {
+        var appDataDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MyMDB");
+        return Path.Combine(appDataDir, "sync-logs.json");
     }
 
     private static string? ResolveClientJsonPath()

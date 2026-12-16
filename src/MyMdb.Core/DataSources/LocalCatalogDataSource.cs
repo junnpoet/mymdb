@@ -53,6 +53,38 @@ public sealed class LocalCatalogDataSource : ICatalogDataSource
 
         return Task.FromResult<Stream?>(File.OpenRead(fullPath));
     }
+
+    public Task<MediaEntry> UpdateWatchedStatusAsync(
+        int entryId,
+        string entryTitle,
+        bool watched,
+        DateOnly watchedDate,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var datPath = Path.Combine(BaseDirectory, "emdb.dat");
+            if (!File.Exists(datPath))
+            {
+                throw new FileNotFoundException($"EMDB database not found at '{datPath}'.", datPath);
+            }
+
+            var backupPath = Path.Combine(BaseDirectory, "emdb.dat.bak");
+            File.Copy(datPath, backupPath, overwrite: true);
+
+            var originalBytes = File.ReadAllBytes(datPath);
+            var patchedBytes = EmdbWatchedPatcher.PatchWatchedStatus(originalBytes, entryId, watched, watchedDate);
+
+            var tempPath = $"{datPath}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllBytes(tempPath, patchedBytes);
+            File.Move(tempPath, datPath, overwrite: true);
+
+            var catalog = _parser.Parse(new MemoryStream(patchedBytes, writable: false));
+            return catalog.Entries.Single(e => e.Id == entryId);
+        }, cancellationToken);
+    }
 }
 
 internal static class AssetPathGuard

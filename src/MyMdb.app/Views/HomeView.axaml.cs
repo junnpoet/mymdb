@@ -106,6 +106,19 @@ public partial class HomeView : ContentPage
         }, DispatcherPriority.Render);
     }
 
+    private async void LogsButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not HomeViewModel vm || Navigation is null)
+        {
+            return;
+        }
+
+        await Navigation.PushAsync(new SyncLogsView
+        {
+            DataContext = vm.CreateSyncLogsViewModel(),
+        });
+    }
+
     private void FilterAutoCompleteToggle_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string targetName }

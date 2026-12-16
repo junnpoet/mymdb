@@ -56,6 +56,9 @@ public sealed record GoogleOAuthToken
 
     [JsonPropertyName("expires_at_utc")]
     public DateTimeOffset ExpiresAtUtc { get; init; }
+
+    [JsonPropertyName("scope")]
+    public string? Scope { get; init; }
 }
 
 public delegate Task<OAuthAuthorizationResult> InteractiveAuthorizationHandler(
@@ -68,6 +71,7 @@ public sealed record OAuthAuthorizationResult(string Code, string RedirectUri);
 public sealed class GoogleOAuthClient
 {
     public const string DriveReadOnlyScope = "https://www.googleapis.com/auth/drive.readonly";
+    public const string DriveScope = "https://www.googleapis.com/auth/drive";
 
     private readonly HttpClient _httpClient;
     private readonly GoogleOAuthConfig _config;
@@ -77,7 +81,7 @@ public sealed class GoogleOAuthClient
 
     private GoogleOAuthToken? _cachedToken;
 
-    public bool HasSavedToken => _cachedToken is not null || File.Exists(_tokenFilePath);
+    public bool HasSavedToken => HasRequiredScope(_cachedToken ?? LoadSavedToken());
 
     public GoogleOAuthClient(
         HttpClient httpClient,
@@ -103,6 +107,11 @@ public sealed class GoogleOAuthClient
         {
             _cachedToken ??= LoadSavedToken();
 
+            if (_cachedToken is not null && !HasRequiredScope(_cachedToken))
+            {
+                _cachedToken = null;
+            }
+
             if (_cachedToken is not null && _cachedToken.ExpiresAtUtc > DateTimeOffset.UtcNow.AddMinutes(2))
             {
                 return _cachedToken.AccessToken;
@@ -110,8 +119,8 @@ public sealed class GoogleOAuthClient
 
             if (_cachedToken is { RefreshToken.Length: > 0 } expired)
             {
-                var refreshed = await TryRefreshTokenAsync(expired.RefreshToken, cancellationToken);
-                if (refreshed is not null)
+                var refreshed = await TryRefreshTokenAsync(expired.RefreshToken, expired.Scope, cancellationToken);
+                if (refreshed is not null && HasRequiredScope(refreshed))
                 {
                     _cachedToken = refreshed;
                     SaveToken(refreshed);
@@ -166,10 +175,13 @@ public sealed class GoogleOAuthClient
             form["client_secret"] = _config.ClientSecret;
         }
 
-        return await ExchangeTokenAsync(form, existingRefreshToken: null, cancellationToken);
+        return await ExchangeTokenAsync(form, existingRefreshToken: null, existingScope: DriveScope, cancellationToken);
     }
 
-    private async Task<GoogleOAuthToken?> TryRefreshTokenAsync(string refreshToken, CancellationToken cancellationToken)
+    private async Task<GoogleOAuthToken?> TryRefreshTokenAsync(
+        string refreshToken,
+        string? existingScope,
+        CancellationToken cancellationToken)
     {
         var form = new Dictionary<string, string>
         {
@@ -185,7 +197,7 @@ public sealed class GoogleOAuthClient
 
         try
         {
-            return await ExchangeTokenAsync(form, existingRefreshToken: refreshToken, cancellationToken);
+            return await ExchangeTokenAsync(form, existingRefreshToken: refreshToken, existingScope: existingScope, cancellationToken);
         }
         catch (HttpRequestException)
         {
@@ -196,6 +208,7 @@ public sealed class GoogleOAuthClient
     private async Task<GoogleOAuthToken> ExchangeTokenAsync(
         Dictionary<string, string> form,
         string? existingRefreshToken,
+        string? existingScope,
         CancellationToken cancellationToken)
     {
         using var content = new FormUrlEncodedContent(form);
@@ -217,7 +230,20 @@ public sealed class GoogleOAuthClient
             AccessToken = payload.AccessToken,
             RefreshToken = string.IsNullOrEmpty(payload.RefreshToken) ? existingRefreshToken : payload.RefreshToken,
             ExpiresAtUtc = DateTimeOffset.UtcNow.AddSeconds(expiresIn),
+            Scope = string.IsNullOrWhiteSpace(payload.Scope) ? existingScope : payload.Scope,
         };
+    }
+
+    private static bool HasRequiredScope(GoogleOAuthToken? token)
+    {
+        if (string.IsNullOrWhiteSpace(token?.Scope))
+        {
+            return false;
+        }
+
+        return token.Scope
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Any(s => string.Equals(s, DriveScope, StringComparison.Ordinal));
     }
 
     public Uri BuildAuthorizationUri(string redirectUri, string codeChallenge, string state)
@@ -227,7 +253,7 @@ public sealed class GoogleOAuthClient
             $"client_id={Uri.EscapeDataString(_config.ClientId)}",
             $"redirect_uri={Uri.EscapeDataString(redirectUri)}",
             "response_type=code",
-            $"scope={Uri.EscapeDataString(DriveReadOnlyScope)}",
+            $"scope={Uri.EscapeDataString(DriveScope)}",
             $"code_challenge={Uri.EscapeDataString(codeChallenge)}",
             "code_challenge_method=S256",
             $"state={Uri.EscapeDataString(state)}",
@@ -304,5 +330,8 @@ public sealed class GoogleOAuthClient
 
         [JsonPropertyName("expires_in")]
         public int ExpiresIn { get; init; }
+
+        [JsonPropertyName("scope")]
+        public string? Scope { get; init; }
     }
 }

@@ -296,7 +296,10 @@ public sealed partial class HomeViewModel : ViewModelBase
     }
 
     public DetailViewModel CreateDetailViewModel(MediaItemViewModel item) =>
-        new(item.Entry, _collections, _catalogService);
+        new(item.Entry, _collections, _catalogService, (watched, watchedDate) => item.ApplyWatchedState(watched, watchedDate));
+
+    public SyncLogsViewModel CreateSyncLogsViewModel() =>
+        new(_catalogService.SyncLogs);
 
     private CatalogFilterCriteria BuildCriteria()
     {

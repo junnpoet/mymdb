@@ -2,6 +2,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using MyMdb.Core.GoogleDrive;
+using MyMdb.Core.Parsing;
+using MyMdb.Core.SyncLogs;
 
 namespace MyMdb.Core.Tests;
 
@@ -84,6 +86,7 @@ public sealed class GoogleDriveCatalogSourceTests : IDisposable
             AccessToken = "test-access-token",
             RefreshToken = "test-refresh-token",
             ExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            Scope = GoogleOAuthClient.DriveScope,
         }));
 
         var oauth = new GoogleOAuthClient(
@@ -133,6 +136,211 @@ public sealed class GoogleDriveCatalogSourceTests : IDisposable
         // 5. Path traversal attempts are rejected
         Assert.Null(await source.OpenAssetStreamAsync("Posters", "../emdb.dat"));
         Assert.Null(await source.OpenAssetStreamAsync("..", "token.json"));
+    }
+
+    [Fact]
+    public async Task UpdateWatchedStatusAsync_CreatesBackupPatchesUploadsAndLogs()
+    {
+        var emdbBytes = BuildSampleEmdbBytes();
+        byte[]? uploadedBytes = null;
+        var patchCount = 0;
+
+        var handler = new StubHttpMessageHandler(req =>
+        {
+            var url = req.RequestUri!.ToString();
+
+            if (req.Method == HttpMethod.Patch && url.Contains("/upload/drive/v3/files/dat-file-id", StringComparison.Ordinal))
+            {
+                patchCount++;
+                uploadedBytes = req.Content!.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                return JsonResponse(new
+                {
+                    id = "dat-file-id",
+                    name = "emdb.dat",
+                    mimeType = "application/octet-stream",
+                    modifiedTime = "2026-12-16T22:50:00Z",
+                });
+            }
+
+            if (url.Contains("/drive/v3/files/dat-file-id?fields=", StringComparison.Ordinal))
+            {
+                return JsonResponse(new
+                {
+                    id = "dat-file-id",
+                    name = "emdb.dat",
+                    mimeType = "application/octet-stream",
+                    modifiedTime = "2026-11-26T12:00:00Z",
+                });
+            }
+
+            if (url.Contains("root-folder-id", StringComparison.Ordinal))
+            {
+                return JsonResponse(new
+                {
+                    files = new object[]
+                    {
+                        new { id = "dat-file-id", name = "emdb.dat", mimeType = "application/octet-stream", modifiedTime = "2026-11-26T12:00:00Z" },
+                    },
+                });
+            }
+
+            if (url.Contains("/files/dat-file-id?alt=media", StringComparison.Ordinal))
+            {
+                return BytesResponse(emdbBytes);
+            }
+
+            throw new InvalidOperationException($"Unexpected HTTP request: {req.Method} {url}");
+        });
+
+        using var httpClient = new HttpClient(handler);
+        var tempDir = Path.Combine(Path.GetTempPath(), $"mymdb-upload-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var tokenPath = Path.Combine(tempDir, "token.json");
+            var cacheDir = Path.Combine(tempDir, "cache");
+            var logStore = new SyncLogStore(Path.Combine(tempDir, "sync-logs.json"));
+
+            File.WriteAllText(tokenPath, JsonSerializer.Serialize(new GoogleOAuthToken
+            {
+                AccessToken = "test-access-token",
+                RefreshToken = "test-refresh-token",
+                ExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+                Scope = GoogleOAuthClient.DriveScope,
+            }));
+
+            var oauth = new GoogleOAuthClient(
+                httpClient,
+                new GoogleOAuthConfig { ClientId = "client-id", ClientSecret = "client-secret" },
+                tokenPath,
+                (_, _, _) => throw new InvalidOperationException("Interactive auth should not be called."));
+            var api = new GoogleDriveApiClient(httpClient);
+            var source = new GoogleDriveCatalogSource(oauth, api, "root-folder-id", cacheDir, logStore);
+
+            await source.LoadCatalogAsync();
+
+            // Sample Dune starts as SeenCount=1; toggle it to unwatched (false).
+            var updated = await source.UpdateWatchedStatusAsync(
+                entryId: 1,
+                entryTitle: "Dune",
+                watched: false,
+                watchedDate: new DateOnly(2026, 12, 16));
+
+            Assert.Equal(0, updated.SeenCount);
+            Assert.Null(updated.DateLastWatched);
+            Assert.Equal(1, patchCount);
+            Assert.NotNull(uploadedBytes);
+            Assert.True(File.Exists(Path.Combine(cacheDir, "emdb.dat.bak")));
+
+            // Verify uploaded bytes parse cleanly as unwatched.
+            var parsedUploaded = new EmdbParser().Parse(new MemoryStream(uploadedBytes!)).Entries.Single();
+            Assert.Equal(0, parsedUploaded.SeenCount);
+            Assert.Null(parsedUploaded.DateLastWatched);
+
+            // Verify upload log entry was recorded.
+            var logs = logStore.GetEntries();
+            Assert.Equal(SyncOperationDirection.Upload, logs[0].Direction);
+            Assert.True(logs[0].Succeeded);
+            Assert.Contains("Dune", logs[0].Title, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task UpdateWatchedStatusAsync_UploadFailure_LeavesLocalCacheUntouchedAndLogsError()
+    {
+        var emdbBytes = BuildSampleEmdbBytes();
+
+        var handler = new StubHttpMessageHandler(req =>
+        {
+            var url = req.RequestUri!.ToString();
+
+            if (req.Method == HttpMethod.Patch)
+            {
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            }
+
+            if (url.Contains("/drive/v3/files/dat-file-id?fields=", StringComparison.Ordinal))
+            {
+                return JsonResponse(new
+                {
+                    id = "dat-file-id",
+                    name = "emdb.dat",
+                    mimeType = "application/octet-stream",
+                    modifiedTime = "2026-11-26T12:00:00Z",
+                });
+            }
+
+            if (url.Contains("root-folder-id", StringComparison.Ordinal))
+            {
+                return JsonResponse(new
+                {
+                    files = new object[]
+                    {
+                        new { id = "dat-file-id", name = "emdb.dat", mimeType = "application/octet-stream", modifiedTime = "2026-11-26T12:00:00Z" },
+                    },
+                });
+            }
+
+            if (url.Contains("/files/dat-file-id?alt=media", StringComparison.Ordinal))
+            {
+                return BytesResponse(emdbBytes);
+            }
+
+            throw new InvalidOperationException($"Unexpected HTTP request: {req.Method} {url}");
+        });
+
+        using var httpClient = new HttpClient(handler);
+        var tempDir = Path.Combine(Path.GetTempPath(), $"mymdb-upload-fail-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var tokenPath = Path.Combine(tempDir, "token.json");
+            var cacheDir = Path.Combine(tempDir, "cache");
+            var logStore = new SyncLogStore(Path.Combine(tempDir, "sync-logs.json"));
+
+            File.WriteAllText(tokenPath, JsonSerializer.Serialize(new GoogleOAuthToken
+            {
+                AccessToken = "test-access-token",
+                RefreshToken = "test-refresh-token",
+                ExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+                Scope = GoogleOAuthClient.DriveScope,
+            }));
+
+            var oauth = new GoogleOAuthClient(
+                httpClient,
+                new GoogleOAuthConfig { ClientId = "client-id", ClientSecret = "client-secret" },
+                tokenPath,
+                (_, _, _) => throw new InvalidOperationException("Interactive auth should not be called."));
+            var api = new GoogleDriveApiClient(httpClient);
+            var source = new GoogleDriveCatalogSource(oauth, api, "root-folder-id", cacheDir, logStore);
+
+            await source.LoadCatalogAsync();
+
+            await Assert.ThrowsAsync<HttpRequestException>(() =>
+                source.UpdateWatchedStatusAsync(1, "Dune", watched: false, new DateOnly(2026, 12, 16)));
+
+            // Local cached emdb.dat must remain untouched (still SeenCount == 1) on upload failure.
+            var cached = await source.LoadCatalogAsync(forceRefresh: false);
+            Assert.Equal(1, cached.Entries.Single().SeenCount);
+
+            var logs = logStore.GetEntries();
+            Assert.Equal(SyncOperationDirection.Upload, logs[0].Direction);
+            Assert.False(logs[0].Succeeded);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 
     private static byte[] BuildSampleEmdbBytes()

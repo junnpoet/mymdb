@@ -16,7 +16,7 @@ public sealed partial class MediaItemViewModel : ViewModelBase
     private readonly CatalogService _catalogService;
     private Task? _posterLoadTask;
 
-    public MediaEntry Entry { get; }
+    public MediaEntry Entry { get; private set; }
 
     [ObservableProperty]
     public partial Bitmap? Poster { get; set; }
@@ -26,6 +26,16 @@ public sealed partial class MediaItemViewModel : ViewModelBase
     public bool IsWatched => Entry.SeenCount > 0 || Entry.DateLastWatched is not null;
     public bool IsFavorite => Entry.IsFavorite;
     public bool HasRating => Entry.ImdbRating is not null;
+
+    public void ApplyWatchedState(bool watched, DateOnly? watchedDate)
+    {
+        Entry = Entry with
+        {
+            SeenCount = watched ? Math.Max(1, Entry.SeenCount) : 0,
+            DateLastWatched = watched ? watchedDate : null,
+        };
+        OnPropertyChanged(nameof(IsWatched));
+    }
 
     public string RatingText => Entry.ImdbRating is { } rating ? $"★ {rating:F1}" : string.Empty;
 

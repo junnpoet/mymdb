@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using MyMdb.app.Services;
 using MyMdb.Core.Models;
 using MyMdb.Core.Parsing;
@@ -16,6 +17,9 @@ public sealed record DetailLinkItem(string Label, string DisplayText, Uri Naviga
 public sealed partial class DetailViewModel : ViewModelBase
 {
     private readonly CatalogService _catalogService;
+    private readonly Action<bool, DateOnly?>? _onWatchedChanged;
+    private readonly bool _initialIsWatched;
+    private bool _committed;
 
     public MediaEntry Entry { get; }
 
@@ -27,6 +31,12 @@ public sealed partial class DetailViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool IsLoadingImages { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsWatched { get; set; }
+
+    public string WatchToggleLabel => IsWatched ? "✓ Vista" : "Marcar como vista";
+    public bool HasPendingWatchedChange => IsWatched != _initialIsWatched;
 
     public string Title => Entry.Title;
     public string? OriginalTitle => Entry.OriginalTitle;
@@ -49,7 +59,11 @@ public sealed partial class DetailViewModel : ViewModelBase
     public string RatingsLine { get; }
     public bool HasRatings => !string.IsNullOrEmpty(RatingsLine);
 
-    public string WatchStatusLine { get; }
+    public string WatchStatusLine => BuildWatchStatusLine();
+    public bool HasLastWatched => IsWatched;
+    public string LastWatchedText => IsWatched
+        ? $"Última vez: {(Entry.DateLastWatched ?? DateOnly.FromDateTime(DateTime.Now)):yyyy-MM-dd}"
+        : string.Empty;
     public string GenresText => string.Join(", ", Entry.Genres.Select(SpanishLabels.Genre));
     public bool HasGenres => Entry.Genres.Count > 0;
 
@@ -82,10 +96,14 @@ public sealed partial class DetailViewModel : ViewModelBase
     public DetailViewModel(
         MediaEntry entry,
         IReadOnlyList<CollectionInfo> collections,
-        CatalogService catalogService)
+        CatalogService catalogService,
+        Action<bool, DateOnly?>? onWatchedChanged = null)
     {
         Entry = entry;
         _catalogService = catalogService;
+        _onWatchedChanged = onWatchedChanged;
+        _initialIsWatched = entry.SeenCount > 0 || entry.DateLastWatched is not null;
+        IsWatched = _initialIsWatched;
 
         CollectionName = entry.CollectionId is null
             ? null
@@ -135,25 +153,6 @@ public sealed partial class DetailViewModel : ViewModelBase
 
         RatingsLine = string.Join("  ·  ", ratings);
 
-        var status = new List<string>();
-        status.Add(entry.SeenCount > 0 ? $"Vista ({entry.SeenCount}x)" : "Sin ver");
-        if (entry.DateLastWatched is { } lastWatched)
-        {
-            status.Add($"Última vez: {lastWatched:yyyy-MM-dd}");
-        }
-
-        if (entry.DateAdded is { } added)
-        {
-            status.Add($"Agregada: {added:yyyy-MM-dd}");
-        }
-
-        if (entry.IsFavorite)
-        {
-            status.Add("Favorita");
-        }
-
-        WatchStatusLine = string.Join(" · ", status);
-
         var links = new List<DetailLinkItem>();
         if (ExternalUri.TryParseHttp(entry.TrailerUrl, out var trailerUri))
         {
@@ -181,6 +180,77 @@ public sealed partial class DetailViewModel : ViewModelBase
             .ToList();
 
         _ = LoadImagesAsync();
+    }
+
+    partial void OnIsWatchedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(WatchToggleLabel));
+        OnPropertyChanged(nameof(WatchStatusLine));
+        OnPropertyChanged(nameof(HasLastWatched));
+        OnPropertyChanged(nameof(LastWatchedText));
+        OnPropertyChanged(nameof(HasPendingWatchedChange));
+    }
+
+    [RelayCommand]
+    private void ToggleWatched()
+    {
+        IsWatched = !IsWatched;
+    }
+
+    public void CommitPendingChangesOnExit()
+    {
+        if (_committed || !HasPendingWatchedChange)
+        {
+            return;
+        }
+
+        _committed = true;
+        var targetWatched = IsWatched;
+        var watchedDate = DateOnly.FromDateTime(DateTime.Now);
+
+        _onWatchedChanged?.Invoke(targetWatched, targetWatched ? watchedDate : null);
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _catalogService.UpdateWatchedStatusAsync(
+                    Entry.Id,
+                    Entry.Title,
+                    targetWatched,
+                    watchedDate);
+            }
+            catch
+            {
+                // Errors are already recorded in SyncLogStore by the data source.
+            }
+        });
+    }
+
+    private string BuildWatchStatusLine()
+    {
+        var status = new List<string>();
+        if (IsWatched)
+        {
+            var count = Entry.SeenCount > 0 ? Entry.SeenCount : 1;
+            status.Add($"Vista ({count}x)");
+        }
+        else
+        {
+            status.Add("Sin ver");
+        }
+
+        if (Entry.DateAdded is { } added)
+        {
+            status.Add($"Agregada: {added:yyyy-MM-dd}");
+        }
+
+        if (Entry.IsFavorite)
+        {
+            status.Add("Favorita");
+        }
+
+        return string.Join(" · ", status);
     }
 
     private async Task LoadImagesAsync()

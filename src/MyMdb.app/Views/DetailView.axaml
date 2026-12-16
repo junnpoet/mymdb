@@ -14,6 +14,12 @@
                 <BlurEffect Radius="12" />
             </Setter>
         </Style>
+        <Style Selector="Button.watched-active">
+            <Setter Property="Background" Value="#2E7D32" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#2E7D32" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
     </ContentPage.Styles>
 
     <Grid>
@@ -64,6 +70,24 @@
                                FontSize="12"
                                Opacity="0.75"
                                TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,4,0,0">
+                        <Button Grid.Column="0"
+                                Content="{Binding WatchToggleLabel}"
+                                Command="{Binding ToggleWatchedCommand}"
+                                Classes.watched-active="{Binding IsWatched}"
+                                HorizontalAlignment="Left"
+                                CornerRadius="8"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Padding="12,5" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding LastWatchedText}"
+                                   IsVisible="{Binding HasLastWatched}"
+                                   FontSize="12"
+                                   Opacity="0.75"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </Grid>
                 </StackPanel>
             </Grid>
 

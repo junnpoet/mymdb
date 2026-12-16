@@ -27,6 +27,7 @@ public sealed record DriveFileEntry
 public sealed class GoogleDriveApiClient
 {
     private const string FilesEndpoint = "https://www.googleapis.com/drive/v3/files";
+    private const string UploadFilesEndpoint = "https://www.googleapis.com/upload/drive/v3/files";
 
     private readonly HttpClient _httpClient;
 
@@ -102,6 +103,53 @@ public sealed class GoogleDriveApiClient
 
         await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
         await source.CopyToAsync(destination, cancellationToken);
+    }
+
+    public async Task<DriveFileEntry> GetFileMetadataAsync(
+        string fileId,
+        string accessToken,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
+
+        var url = $"{FilesEndpoint}/{Uri.EscapeDataString(fileId)}?fields=id,name,mimeType,modifiedTime";
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return await JsonSerializer.DeserializeAsync<DriveFileEntry>(stream, cancellationToken: cancellationToken)
+            ?? throw new InvalidDataException("Empty metadata response from Google Drive.");
+    }
+
+    public async Task<DriveFileEntry> UploadFileAsync(
+        string fileId,
+        string accessToken,
+        byte[] content,
+        string contentType = "application/octet-stream",
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
+        ArgumentNullException.ThrowIfNull(content);
+
+        var url = $"{UploadFilesEndpoint}/{Uri.EscapeDataString(fileId)}?uploadType=media&fields=id,name,mimeType,modifiedTime";
+        using var request = new HttpRequestMessage(HttpMethod.Patch, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        var body = new ByteArrayContent(content);
+        body.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        request.Content = body;
+
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return await JsonSerializer.DeserializeAsync<DriveFileEntry>(stream, cancellationToken: cancellationToken)
+            ?? throw new InvalidDataException("Empty upload response from Google Drive.");
     }
 
     private sealed class DriveFileListResponse

@@ -75,21 +75,31 @@
               Margin="14,12,14,12"
               RowSpacing="10">
 
-            <!-- Row 0: Brand + Sync + Sign out -->
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <!-- Row 0: Brand + Logs + Sync + Sign out -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                 <TextBlock Grid.Column="0"
                            Text="MyMDB"
                            FontSize="22"
                            FontWeight="Bold"
                            VerticalAlignment="Center" />
                 <Button Grid.Column="1"
+                        Click="LogsButton_Click"
+                        ToolTip.Tip="Historial de Drive"
+                        AutomationProperties.Name="Historial de Drive"
+                        CornerRadius="8"
+                        Padding="10,6">
+                    <PathIcon Width="16"
+                              Height="16"
+                              Data="M2,13H5V21H2V13M7.5,3H10.5V21H7.5V3M13,9H16V21H13V9M18.5,6H21.5V21H18.5V6Z" />
+                </Button>
+                <Button Grid.Column="2"
                         Content="Sincronizar"
                         Command="{Binding SyncCommand}"
                         IsEnabled="{Binding !IsLoading}"
                         CornerRadius="8"
                         Padding="14,6"
                         FontSize="13" />
-                <Button Grid.Column="2"
+                <Button Grid.Column="3"
                         Command="{Binding RequestSignOutCommand}"
                         IsVisible="{Binding SupportsSignOut}"
                         IsEnabled="{Binding !IsLoading}"
