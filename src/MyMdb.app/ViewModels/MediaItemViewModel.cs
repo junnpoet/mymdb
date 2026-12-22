@@ -23,6 +23,13 @@ public sealed partial class MediaItemViewModel : ViewModelBase
 
     public string Title => Entry.Title;
     public bool IsTvSeries => Entry.IsTvSeries;
+    public bool HasSeasonCount => Entry.IsTvSeries && Entry.SeasonCount is > 0;
+    public string SeasonCountLabel => Entry.SeasonCount switch
+    {
+        1 => "1 Temporada",
+        > 1 and var count => $"{count} Temporadas",
+        _ => string.Empty,
+    };
     public bool IsWatched => Entry.SeenCount > 0 || Entry.DateLastWatched is not null;
     public bool IsFavorite => Entry.IsFavorite;
     public bool HasRating => Entry.ImdbRating is not null;

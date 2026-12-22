@@ -44,11 +44,13 @@ public sealed class EmdbRealDatabaseTests
         Assert.Equal("Breaking Bad", breakingBad.Title);
         Assert.True(breakingBad.IsTvSeries);
         Assert.Equal("01-05", breakingBad.SeasonsRange);
+        Assert.Equal(5, breakingBad.SeasonCount);
         Assert.Equal(9.5, breakingBad.ImdbRating);
         Assert.True(breakingBad.IsFavorite);
 
         var mommy = Assert.Single(catalog.Entries, e => e.Id == 253);
         Assert.False(mommy.IsTvSeries);
+        Assert.Null(mommy.SeasonCount);
 
         var winaypacha = Assert.Single(catalog.Entries, e => e.Id == 93);
         Assert.False(winaypacha.IsTvSeries);
@@ -56,5 +58,14 @@ public sealed class EmdbRealDatabaseTests
         var theBoys = Assert.Single(catalog.Entries, e => e.Id == 18);
         Assert.True(theBoys.IsTvSeries);
         Assert.Equal("01-04", theBoys.SeasonsRange);
+        Assert.Equal(4, theBoys.SeasonCount);
+
+        var singleSeason = Assert.Single(catalog.Entries, e => e.Title == "Generación V");
+        Assert.True(singleSeason.IsTvSeries);
+        Assert.Equal(1, singleSeason.SeasonCount);
+
+        var noSeasons = Assert.Single(catalog.Entries, e => e.Title == "The Office");
+        Assert.True(noSeasons.IsTvSeries);
+        Assert.Null(noSeasons.SeasonCount);
     }
 }

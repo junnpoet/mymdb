@@ -53,6 +53,7 @@ public sealed class EmdbParserTests
         Assert.Equal(155, movie.RuntimeMinutes);
         Assert.Equal("US", movie.CountryCode);
         Assert.False(movie.IsTvSeries);
+        Assert.Null(movie.SeasonCount);
         Assert.Equal(["Sci-Fi", "Adventure"], movie.Genres);
         Assert.Equal(["Mandarin", "English"], movie.Languages);
         Assert.Equal("B", movie.Certification);
@@ -109,6 +110,7 @@ public sealed class EmdbParserTests
         Assert.Equal("000005.jpg", entry.MediaFileName);
         Assert.True(entry.IsTvSeries);
         Assert.Equal("01-05", entry.SeasonsRange);
+        Assert.Equal(5, entry.SeasonCount);
         Assert.Equal(94, entry.EpisodeCount);
         Assert.Equal(1, entry.SeenCount);
         Assert.True(entry.IsFavorite);
@@ -119,6 +121,39 @@ public sealed class EmdbParserTests
         var lead = Assert.Single(entry.Cast);
         Assert.Equal("Walter White", lead.Character);
         Assert.Equal(64, lead.EpisodeCount);
+    }
+
+    [Theory]
+    [InlineData("01@2@15", "01", 1)]
+    [InlineData("01-05@1@94", "01-05", 5)]
+    [InlineData("01-36@2@853", "01-36", 36)]
+    [InlineData("01-02,04@1@30", "01-02,04", 3)]
+    [InlineData("@1@0", null, null)]
+    public void Parse_TvSeriesSeasonsRange_ComputesSeasonCount(string genresField4, string? expectedRange, int? expectedCount)
+    {
+        var json = $$"""
+        {
+            "version": "80",
+            "movies": [{
+                "title": "Test Series{{Rs}}{{Rs}}{{Rs}}-1",
+                "year": "2024{{Rs}}{{Rs}}45{{Rs}}#US{{Rs}}0{{Rs}}0{{Rs}}@0{{Rs}}{{Rs}}-1{{Rs}}0{{Rs}}1{{Rs}}0{{Rs}}0{{Rs}}0{{Rs}}10{{Rs}}{{Rs}}",
+                "genres": "D#{{Rs}}1234567|0{{Rs}}20240420{{Rs}}{{Rs}}{{genresField4}}{{Rs}}{{Rs}}0{{Rs}}{{Rs}}{{Rs}}{{Rs}}",
+                "cast": "{{Rs}}",
+                "plot": "",
+                "tagline": "{{Rs}}{{Rs}}",
+                "rating": "3E8{{Rs}}00{{Rs}}00{{Rs}}00{{Rs}}00{{Rs}}{{Rs}}{{Rs}}0{{Rs}}0{{Rs}}999999000{{Rs}}"
+            }]
+        }
+        """;
+
+        var parser = new EmdbParser();
+        using var stream = ToUtf16LeStream(json);
+
+        var entry = Assert.Single(parser.Parse(stream).Entries);
+
+        Assert.True(entry.IsTvSeries);
+        Assert.Equal(expectedRange, entry.SeasonsRange);
+        Assert.Equal(expectedCount, entry.SeasonCount);
     }
 
     [Fact]

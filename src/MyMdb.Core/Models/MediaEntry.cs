@@ -14,6 +14,7 @@ public sealed record MediaEntry
 
     public bool IsTvSeries { get; init; }
     public string? SeasonsRange { get; init; }
+    public int? SeasonCount { get; init; }
     public int? EpisodeCount { get; init; }
 
     public required IReadOnlyList<string> Genres { get; init; }

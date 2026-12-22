@@ -69,7 +69,7 @@ public sealed class EmdbParser
 
         var genreCodes = GetPart(genreParts, 0);
         var isTvSeries = genreCodes?.Contains('#', StringComparison.Ordinal) == true;
-        var (seasonsRange, episodeCount) = ParseSeriesInfo(GetPart(genreParts, 4), isTvSeries);
+        var (seasonsRange, seasonCount, episodeCount) = ParseSeriesInfo(GetPart(genreParts, 4), isTvSeries);
         var flags = ParseInt(GetPart(yearParts, 9)) ?? 0;
 
         return new MediaEntry
@@ -86,6 +86,7 @@ public sealed class EmdbParser
 
             IsTvSeries = isTvSeries,
             SeasonsRange = seasonsRange,
+            SeasonCount = seasonCount,
             EpisodeCount = episodeCount,
 
             Genres = EmdbLookupTables.DecodeGenres(GetPart(genreParts, 0)),
@@ -173,17 +174,55 @@ public sealed class EmdbParser
             ? date
             : null;
 
-    private static (string? SeasonsRange, int? EpisodeCount) ParseSeriesInfo(string? value, bool isTvSeries)
+    private static (string? SeasonsRange, int? SeasonCount, int? EpisodeCount) ParseSeriesInfo(string? value, bool isTvSeries)
     {
         if (!isTvSeries || string.IsNullOrWhiteSpace(value))
         {
-            return (null, null);
+            return (null, null, null);
         }
 
         var parts = value.Split('@');
         var seasonsRange = NullIfEmpty(parts[0]);
+        var seasonCount = ParseSeasonCount(seasonsRange);
         var episodeCount = parts.Length > 2 ? ParsePositiveInt(parts[2]) : null;
-        return (seasonsRange, episodeCount);
+        return (seasonsRange, seasonCount, episodeCount);
+    }
+
+    private static int? ParseSeasonCount(string? seasonsRange)
+    {
+        if (string.IsNullOrWhiteSpace(seasonsRange))
+        {
+            return null;
+        }
+
+        var total = 0;
+        var segments = seasonsRange.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var segment in segments)
+        {
+            var dashIndex = segment.IndexOf('-');
+            if (dashIndex >= 0)
+            {
+                var start = ParsePositiveInt(segment[..dashIndex]);
+                var end = ParsePositiveInt(segment[(dashIndex + 1)..]);
+                if (start is null || end is null || end < start)
+                {
+                    return null;
+                }
+
+                total += end.Value - start.Value + 1;
+            }
+            else
+            {
+                if (ParsePositiveInt(segment) is null)
+                {
+                    return null;
+                }
+
+                total += 1;
+            }
+        }
+
+        return total > 0 ? total : null;
     }
 
     private static double? ParseImdbRating(string? hexValue)

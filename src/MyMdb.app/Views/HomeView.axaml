@@ -33,6 +33,23 @@
             <Setter Property="VerticalContentAlignment" Value="Top" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
+        <Style Selector="Border.poster-frame">
+            <Setter Property="Background" Value="#FF525864" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="Border.poster-frame.tv-series">
+            <Setter Property="Background" Value="#FFB71C1C" />
+            <Setter Property="Padding" Value="3" />
+        </Style>
+        <Style Selector="Border.poster-clip">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Background" Value="#22808080" />
+        </Style>
+        <Style Selector="Border.poster-clip.tv-series">
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Background" Value="#FF9F1919" />
+        </Style>
     </ContentPage.Styles>
 
     <Grid>
@@ -292,24 +309,63 @@
                             <DataTemplate x:DataType="vm:MediaItemViewModel">
                                 <StackPanel Spacing="6">
                                     <Border Height="168"
-                                            CornerRadius="8"
-                                            ClipToBounds="True"
-                                            Background="#22808080">
-                                        <Grid>
-                                            <Image Source="{Binding Poster}"
-                                                   Stretch="UniformToFill" />
-                                            <Border IsVisible="{Binding IsWatched}"
-                                                    HorizontalAlignment="Right"
-                                                    VerticalAlignment="Top"
-                                                    Background="#D9990000"
-                                                    CornerRadius="0,0,0,6"
-                                                    Padding="6,2">
-                                                <TextBlock Text="VISTA"
-                                                           FontSize="10"
-                                                           FontWeight="Bold"
-                                                           Foreground="#FFF2F2" />
-                                            </Border>
-                                        </Grid>
+                                            Classes="poster-frame"
+                                            Classes.tv-series="{Binding IsTvSeries}">
+                                        <Border ClipToBounds="True"
+                                                Classes="poster-clip"
+                                                Classes.tv-series="{Binding IsTvSeries}">
+                                            <Grid RowDefinitions="Auto,*">
+                                                <Border Grid.Row="0"
+                                                        IsVisible="{Binding IsTvSeries}"
+                                                        Height="17"
+                                                        Background="#FFB71C1C"
+                                                        BorderBrush="#33FFFFFF"
+                                                        BorderThickness="0,0,0,1">
+                                                    <Border HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            Background="#FFE8ECEF"
+                                                            BorderBrush="#FF7A1414"
+                                                            BorderThickness="1"
+                                                            CornerRadius="3"
+                                                            Padding="6,0">
+                                                        <TextBlock Text="TV"
+                                                                   FontSize="9"
+                                                                   FontWeight="Black"
+                                                                   Foreground="#FFB71C1C"
+                                                                   VerticalAlignment="Center" />
+                                                    </Border>
+                                                </Border>
+                                                <Grid Grid.Row="1">
+                                                    <Image Source="{Binding Poster}"
+                                                           Stretch="UniformToFill" />
+                                                    <Border IsVisible="{Binding IsWatched}"
+                                                            HorizontalAlignment="Right"
+                                                            VerticalAlignment="Top"
+                                                            Background="#D9990000"
+                                                            CornerRadius="0,0,0,6"
+                                                            Padding="6,2">
+                                                        <TextBlock Text="VISTA"
+                                                                   FontSize="10"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="#FFF2F2" />
+                                                    </Border>
+                                                    <Border IsVisible="{Binding HasSeasonCount}"
+                                                            VerticalAlignment="Bottom"
+                                                            Background="#F2F7E95E"
+                                                            BorderBrush="#44000000"
+                                                            BorderThickness="0,1,0,0"
+                                                            Padding="4,2">
+                                                        <TextBlock Text="{Binding SeasonCountLabel}"
+                                                                   FontSize="10"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="#FF1B4D1B"
+                                                                   HorizontalAlignment="Center"
+                                                                   TextAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </Border>
+                                                </Grid>
+                                            </Grid>
+                                        </Border>
                                     </Border>
                                     <TextBlock Text="{Binding Title}"
                                                FontSize="12"
