@@ -11,6 +11,8 @@ public sealed class CatalogFilterTests
         bool isTvSeries = false,
         int? year = 2020,
         DateOnly? dateAdded = null,
+        DateOnly? dateLastWatched = null,
+        int seenCount = 0,
         string? countryCode = "US",
         IReadOnlyList<string>? genres = null,
         IReadOnlyList<string>? directors = null,
@@ -24,6 +26,8 @@ public sealed class CatalogFilterTests
             IsTvSeries = isTvSeries,
             Year = year,
             DateAdded = dateAdded,
+            DateLastWatched = dateLastWatched,
+            SeenCount = seenCount,
             CountryCode = countryCode,
             Genres = genres ?? [],
             Languages = [],
@@ -46,15 +50,17 @@ public sealed class CatalogFilterTests
     }
 
     [Theory]
-    [InlineData("Denis Villeneuve", null, null, null)]
-    [InlineData(null, "Sci-Fi", null, null)]
-    [InlineData(null, null, "AR", null)]
-    [InlineData(null, null, null, 2024)]
+    [InlineData("Denis Villeneuve", null, null, null, false)]
+    [InlineData(null, "Sci-Fi", null, null, false)]
+    [InlineData(null, null, "AR", null, false)]
+    [InlineData(null, null, null, 2024, false)]
+    [InlineData(null, null, null, null, true)]
     public void HasAdvancedFilters_IsTrueWhenAnyModalFilterIsSet(
         string? director,
         string? genre,
         string? countryCode,
-        int? year)
+        int? year,
+        bool excludeWatched)
     {
         var criteria = new CatalogFilterCriteria
         {
@@ -62,6 +68,7 @@ public sealed class CatalogFilterTests
             Genre = genre,
             CountryCode = countryCode,
             Year = year,
+            ExcludeWatched = excludeWatched,
         };
 
         Assert.True(criteria.HasAdvancedFilters);
@@ -140,6 +147,20 @@ public sealed class CatalogFilterTests
         Assert.True(CatalogFilter.Matches(entry, matching));
         Assert.False(CatalogFilter.Matches(entry, nonMatchingYear));
         Assert.False(CatalogFilter.Matches(entry, nonMatchingText));
+    }
+
+    [Fact]
+    public void Matches_ExcludeWatched_FiltersOutEntriesWithSeenCountOrWatchedDate()
+    {
+        var unwatched = MakeEntry(1, "Unwatched");
+        var seenByCount = MakeEntry(2, "Seen By Count", seenCount: 1);
+        var seenByDate = MakeEntry(3, "Seen By Date", dateLastWatched: new DateOnly(2025, 1, 10));
+
+        var criteria = new CatalogFilterCriteria { ExcludeWatched = true };
+
+        Assert.True(CatalogFilter.Matches(unwatched, criteria));
+        Assert.False(CatalogFilter.Matches(seenByCount, criteria));
+        Assert.False(CatalogFilter.Matches(seenByDate, criteria));
     }
 
     [Fact]

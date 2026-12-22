@@ -29,12 +29,14 @@ public sealed record CatalogFilterCriteria
     public string? Genre { get; init; }
     public string? CountryCode { get; init; }
     public int? Year { get; init; }
+    public bool ExcludeWatched { get; init; }
 
     public bool HasAdvancedFilters =>
         !string.IsNullOrWhiteSpace(Director)
         || !string.IsNullOrWhiteSpace(Genre)
         || !string.IsNullOrWhiteSpace(CountryCode)
-        || Year is not null;
+        || Year is not null
+        || ExcludeWatched;
 }
 
 public static class CatalogFilter
@@ -82,6 +84,11 @@ public static class CatalogFilter
         }
 
         if (criteria.Year is { } year && entry.Year != year)
+        {
+            return false;
+        }
+
+        if (criteria.ExcludeWatched && (entry.SeenCount > 0 || entry.DateLastWatched is not null))
         {
             return false;
         }

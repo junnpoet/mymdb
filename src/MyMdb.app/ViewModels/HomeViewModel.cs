@@ -33,6 +33,7 @@ public sealed partial class HomeViewModel : ViewModelBase
     private FilterOption? _selectedGenre;
     private FilterOption? _selectedCountry;
     private int? _selectedYear;
+    private bool _excludeWatched;
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -69,6 +70,9 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial int? DraftYear { get; set; }
+
+    [ObservableProperty]
+    public partial bool DraftExcludeWatched { get; set; }
 
     public bool HasDraftDirector => !string.IsNullOrWhiteSpace(DraftDirectorText);
     public bool HasDraftGenre => !string.IsNullOrWhiteSpace(DraftGenreText);
@@ -297,6 +301,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         DraftGenreText = _selectedGenre?.Label ?? string.Empty;
         DraftCountryText = _selectedCountry?.Label ?? string.Empty;
         DraftYear = _selectedYear;
+        DraftExcludeWatched = _excludeWatched;
         IsFilterModalOpen = true;
     }
 
@@ -313,6 +318,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         DraftGenreText = string.Empty;
         DraftCountryText = string.Empty;
         DraftYear = null;
+        DraftExcludeWatched = false;
     }
 
     [RelayCommand]
@@ -337,6 +343,7 @@ public sealed partial class HomeViewModel : ViewModelBase
         _selectedGenre = ResolveOption(AvailableGenres, DraftGenreText);
         _selectedCountry = ResolveOption(AvailableCountries, DraftCountryText);
         _selectedYear = DraftYear;
+        _excludeWatched = DraftExcludeWatched;
         IsFilterModalOpen = false;
         OnPropertyChanged(nameof(HasActiveFilters));
         await ApplyFiltersAsync();
@@ -355,7 +362,17 @@ public sealed partial class HomeViewModel : ViewModelBase
     }
 
     public DetailViewModel CreateDetailViewModel(MediaItemViewModel item) =>
-        new(item.Entry, _collections, _catalogService, (watched, watchedDate) => item.ApplyWatchedState(watched, watchedDate));
+        new(item.Entry, _collections, _catalogService, (watched, watchedDate) =>
+        {
+            item.ApplyWatchedState(watched, watchedDate);
+            if (_excludeWatched && watched)
+            {
+                _filteredAll.Remove(item);
+                FilteredEntries.Remove(item);
+                HasMoreItems = FilteredEntries.Count < _filteredAll.Count;
+                UpdateStatusText();
+            }
+        });
 
     public SyncLogsViewModel CreateSyncLogsViewModel() =>
         new(_catalogService.SyncLogs);
@@ -370,6 +387,7 @@ public sealed partial class HomeViewModel : ViewModelBase
             Genre = _selectedGenre?.Value,
             CountryCode = _selectedCountry?.Value,
             Year = _selectedYear,
+            ExcludeWatched = _excludeWatched,
         };
     }
 
