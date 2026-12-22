@@ -10,6 +10,7 @@ public sealed class CatalogFilterTests
         string title,
         bool isTvSeries = false,
         int? year = 2020,
+        DateOnly? dateAdded = null,
         string? countryCode = "US",
         IReadOnlyList<string>? genres = null,
         IReadOnlyList<string>? directors = null,
@@ -22,6 +23,7 @@ public sealed class CatalogFilterTests
             OriginalTitle = originalTitle,
             IsTvSeries = isTvSeries,
             Year = year,
+            DateAdded = dateAdded,
             CountryCode = countryCode,
             Genres = genres ?? [],
             Languages = [],
@@ -138,5 +140,39 @@ public sealed class CatalogFilterTests
         Assert.True(CatalogFilter.Matches(entry, matching));
         Assert.False(CatalogFilter.Matches(entry, nonMatchingYear));
         Assert.False(CatalogFilter.Matches(entry, nonMatchingText));
+    }
+
+    [Fact]
+    public void Sort_ByDateAdded_OrdersNewestOrOldestFirstWithIdTieBreakerAndNullsLast()
+    {
+        var older = MakeEntry(1, "Older", dateAdded: new DateOnly(2024, 1, 10));
+        var sameDayFirst = MakeEntry(10, "Same Day First", dateAdded: new DateOnly(2025, 5, 1));
+        var sameDaySecond = MakeEntry(12, "Same Day Second", dateAdded: new DateOnly(2025, 5, 1));
+        var missingDate = MakeEntry(99, "Missing Date", dateAdded: null);
+
+        var input = new[] { older, missingDate, sameDayFirst, sameDaySecond };
+
+        var descending = CatalogFilter.Sort(input, CatalogSortField.DateAdded, SortDirection.Descending);
+        Assert.Equal([12, 10, 1, 99], descending.Select(e => e.Id));
+
+        var ascending = CatalogFilter.Sort(input, CatalogSortField.DateAdded, SortDirection.Ascending);
+        Assert.Equal([1, 10, 12, 99], ascending.Select(e => e.Id));
+    }
+
+    [Fact]
+    public void Sort_ByReleaseYear_OrdersByYearWithDateAddedTieBreakerAndNullsLast()
+    {
+        var classic = MakeEntry(1, "Classic", year: 1983, dateAdded: new DateOnly(2024, 4, 15));
+        var recentEarly = MakeEntry(2, "Recent Early", year: 2024, dateAdded: new DateOnly(2024, 5, 1));
+        var recentLate = MakeEntry(3, "Recent Late", year: 2024, dateAdded: new DateOnly(2025, 2, 1));
+        var missingYear = MakeEntry(4, "Missing Year", year: null, dateAdded: new DateOnly(2026, 1, 1));
+
+        var input = new[] { missingYear, classic, recentEarly, recentLate };
+
+        var descending = CatalogFilter.Sort(input, CatalogSortField.ReleaseYear, SortDirection.Descending);
+        Assert.Equal([3, 2, 1, 4], descending.Select(e => e.Id));
+
+        var ascending = CatalogFilter.Sort(input, CatalogSortField.ReleaseYear, SortDirection.Ascending);
+        Assert.Equal([1, 2, 3, 4], ascending.Select(e => e.Id));
     }
 }

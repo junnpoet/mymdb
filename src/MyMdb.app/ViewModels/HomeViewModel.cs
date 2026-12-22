@@ -44,6 +44,12 @@ public sealed partial class HomeViewModel : ViewModelBase
     public partial bool IsGridView { get; set; } = true;
 
     [ObservableProperty]
+    public partial CatalogSortField SelectedSortField { get; set; } = CatalogSortField.DateAdded;
+
+    [ObservableProperty]
+    public partial SortDirection SelectedSortDirection { get; set; } = SortDirection.Descending;
+
+    [ObservableProperty]
     public partial bool IsFilterModalOpen { get; set; }
 
     [ObservableProperty]
@@ -99,6 +105,20 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     public bool IsListView => !IsGridView;
 
+    public string SortFieldLabel => SelectedSortField switch
+    {
+        CatalogSortField.ReleaseYear => "F. Estreno",
+        _ => "F. Adición",
+    };
+
+    public bool IsSortByDateAdded => SelectedSortField == CatalogSortField.DateAdded;
+    public bool IsSortByReleaseYear => SelectedSortField == CatalogSortField.ReleaseYear;
+    public bool IsSortDescending => SelectedSortDirection == SortDirection.Descending;
+    public bool IsSortAscending => SelectedSortDirection == SortDirection.Ascending;
+    public string SortDirectionToolTip => IsSortDescending
+        ? "Orden descendente (más recientes primero)"
+        : "Orden ascendente (más antiguos primero)";
+
     public bool HasActiveFilters => BuildCriteria().HasAdvancedFilters;
     public bool ShowLoadMoreButton => HasMoreItems && !IsLoadingMore;
     public bool SupportsSignOut => _catalogService.SupportsSignOut;
@@ -122,6 +142,20 @@ public sealed partial class HomeViewModel : ViewModelBase
     partial void OnIsLoadingMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreButton));
 
     partial void OnIsGridViewChanged(bool value) => OnPropertyChanged(nameof(IsListView));
+
+    partial void OnSelectedSortFieldChanged(CatalogSortField value)
+    {
+        OnPropertyChanged(nameof(SortFieldLabel));
+        OnPropertyChanged(nameof(IsSortByDateAdded));
+        OnPropertyChanged(nameof(IsSortByReleaseYear));
+    }
+
+    partial void OnSelectedSortDirectionChanged(SortDirection value)
+    {
+        OnPropertyChanged(nameof(IsSortDescending));
+        OnPropertyChanged(nameof(IsSortAscending));
+        OnPropertyChanged(nameof(SortDirectionToolTip));
+    }
 
     partial void OnSelectedMediaTypeChanged(MediaTypeFilter value)
     {
@@ -210,6 +244,31 @@ public sealed partial class HomeViewModel : ViewModelBase
     private void SetViewMode(string mode)
     {
         IsGridView = string.Equals(mode, "Grid", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [RelayCommand]
+    private async Task SetSortFieldAsync(string field)
+    {
+        var parsed = string.Equals(field, "ReleaseYear", StringComparison.OrdinalIgnoreCase)
+            ? CatalogSortField.ReleaseYear
+            : CatalogSortField.DateAdded;
+
+        if (SelectedSortField == parsed)
+        {
+            return;
+        }
+
+        SelectedSortField = parsed;
+        await ApplyFiltersAsync();
+    }
+
+    [RelayCommand]
+    private async Task ToggleSortDirectionAsync()
+    {
+        SelectedSortDirection = SelectedSortDirection == SortDirection.Descending
+            ? SortDirection.Ascending
+            : SortDirection.Descending;
+        await ApplyFiltersAsync();
     }
 
     [RelayCommand]
@@ -452,9 +511,8 @@ public sealed partial class HomeViewModel : ViewModelBase
         var token = _pageLoadCts.Token;
 
         var criteria = BuildCriteria();
-        _filteredAll = _allItems
-            .Where(item => CatalogFilter.Matches(item.Entry, criteria))
-            .ToList();
+        var matched = _allItems.Where(item => CatalogFilter.Matches(item.Entry, criteria));
+        _filteredAll = CatalogFilter.Sort(matched, static item => item.Entry, SelectedSortField, SelectedSortDirection);
 
         FilteredEntries.Clear();
         HasMoreItems = _filteredAll.Count > 0;

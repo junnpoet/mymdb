@@ -9,6 +9,18 @@ public enum MediaTypeFilter
     Series,
 }
 
+public enum CatalogSortField
+{
+    DateAdded,
+    ReleaseYear,
+}
+
+public enum SortDirection
+{
+    Descending,
+    Ascending,
+}
+
 public sealed record CatalogFilterCriteria
 {
     public MediaTypeFilter MediaType { get; init; } = MediaTypeFilter.All;
@@ -90,5 +102,81 @@ public static class CatalogFilter
         }
 
         return true;
+    }
+
+    public static List<MediaEntry> Sort(
+        IEnumerable<MediaEntry> entries,
+        CatalogSortField sortField,
+        SortDirection direction) =>
+        Sort(entries, static entry => entry, sortField, direction);
+
+    public static List<T> Sort<T>(
+        IEnumerable<T> items,
+        Func<T, MediaEntry> entrySelector,
+        CatalogSortField sortField,
+        SortDirection direction)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(entrySelector);
+
+        var list = items.ToList();
+        list.Sort((a, b) => Compare(entrySelector(a), entrySelector(b), sortField, direction));
+        return list;
+    }
+
+    public static int Compare(
+        MediaEntry left,
+        MediaEntry right,
+        CatalogSortField sortField,
+        SortDirection direction)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+
+        var dir = direction == SortDirection.Descending ? -1 : 1;
+
+        var primary = sortField switch
+        {
+            CatalogSortField.DateAdded => CompareNullable(left.DateAdded, right.DateAdded, dir),
+            CatalogSortField.ReleaseYear => CompareNullable(left.Year, right.Year, dir),
+            _ => 0,
+        };
+
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (sortField == CatalogSortField.ReleaseYear)
+        {
+            var addedTie = CompareNullable(left.DateAdded, right.DateAdded, dir);
+            if (addedTie != 0)
+            {
+                return addedTie;
+            }
+        }
+
+        return dir * left.Id.CompareTo(right.Id);
+    }
+
+    private static int CompareNullable<T>(T? left, T? right, int dir)
+        where T : struct, IComparable<T>
+    {
+        if (left is null && right is null)
+        {
+            return 0;
+        }
+
+        if (left is null)
+        {
+            return 1;
+        }
+
+        if (right is null)
+        {
+            return -1;
+        }
+
+        return dir * left.Value.CompareTo(right.Value);
     }
 }
