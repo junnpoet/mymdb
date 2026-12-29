@@ -38,6 +38,8 @@ public sealed partial class HomeViewModel : ViewModelBase
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
 
+    public bool HasSearchText => !string.IsNullOrEmpty(SearchText);
+
     [ObservableProperty]
     public partial MediaTypeFilter SelectedMediaType { get; set; } = MediaTypeFilter.All;
 
@@ -145,6 +147,8 @@ public sealed partial class HomeViewModel : ViewModelBase
         _catalogService = catalogService;
     }
 
+    partial void OnSearchTextChanged(string value) => OnPropertyChanged(nameof(HasSearchText));
+
     partial void OnHasMoreItemsChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreButton));
     partial void OnIsLoadingMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreButton));
 
@@ -246,6 +250,18 @@ public sealed partial class HomeViewModel : ViewModelBase
 
     [RelayCommand]
     private Task SearchAsync() => ApplyFiltersAsync();
+
+    [RelayCommand]
+    private async Task ClearSearchAsync()
+    {
+        if (string.IsNullOrEmpty(SearchText))
+        {
+            return;
+        }
+
+        SearchText = string.Empty;
+        await ApplyFiltersAsync();
+    }
 
     [RelayCommand]
     private void SetViewMode(string mode)

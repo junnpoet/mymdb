@@ -157,7 +157,22 @@
                          PlaceholderText="Buscar título, director, actor..."
                          KeyDown="SearchBox_KeyDown"
                          ClearSelectionOnLostFocus="False"
-                         CornerRadius="8" />
+                         CornerRadius="8">
+                    <TextBox.InnerRightContent>
+                        <Button Content="✕"
+                                IsVisible="{Binding HasSearchText}"
+                                Command="{Binding ClearSearchCommand}"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="8,0"
+                                FontSize="12"
+                                Opacity="0.7"
+                                VerticalAlignment="Stretch"
+                                VerticalContentAlignment="Center"
+                                ToolTip.Tip="Limpiar búsqueda"
+                                AutomationProperties.Name="Limpiar búsqueda" />
+                    </TextBox.InnerRightContent>
+                </TextBox>
                 <Button Grid.Column="1"
                         Content="Buscar"
                         Command="{Binding SearchCommand}"
@@ -345,13 +360,14 @@
                              IsVisible="{Binding IsGridView}"
                              ItemsSource="{Binding FilteredEntries}"
                              SelectionChanged="CatalogList_SelectionChanged"
+                             Margin="0,0,8,0"
                              Padding="0"
                              Background="Transparent"
                              BorderThickness="0">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Columns="3"
-                                             ColumnSpacing="10"
+                                             ColumnSpacing="4"
                                              RowSpacing="12" />
                             </ItemsPanelTemplate>
                         </ListBox.ItemsPanel>
