@@ -26,6 +26,7 @@ MyMDB both reads and selectively modifies `emdb.dat` (EMDB v80). Future work wil
 
 - **Encoding & sanitization**: `emdb.dat` is **UTF-16 LE** (BOM `0xFF 0xFE`) containing JSON-like records with `0x1E` (`\u001e`) field separators and `<DQ>` escaped quotes.
 - **TV series detection**: Determined by the `#` marker in `genres[0]` (stripped from display genres), never by `genres[4]`.
+- **Genre codes (`genres[0]`)**: EMDB uses Dutch-origin single-character codes — notably `'C'` = `Animation` (*Cartoon*), `'I'` = `Family`, `'G'` = `History` (*Geschiedenis* / *Histórica*), `'K'` = `Comedy` (*Komedie*), and `'O'` = `War` (*Oorlog*).
 - **TV series season count**: Derived from the first `@`-delimited segment of `genres[4]` (`<seasonsRange>@<status>@<episodeCount>`), where single values (`"01"`) count as `1`, ranges (`"01-05"`) count as `end - start + 1`, comma-separated segments sum their counts, and empty values yield `null`.
 - **Evidence before parser changes**: Never guess undocumented EMDB fields or bit flags. Verify every new field against real fixtures (`tests/MyMdb.Core.Tests/Fixtures/emdb.dat`) and/or EMDB UI evidence, add unit + fixture tests, and record the verified rule in this section.
 - **Surgical patching only (never full re-serialization)**: When modifying `emdb.dat`, never re-serialize the entire file from domain models (doing so risks dropping unknown EMDB fields or breaking EMDB desktop compatibility). Follow the `EmdbWatchedPatcher` pattern:

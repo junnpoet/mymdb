@@ -67,5 +67,19 @@ public sealed class EmdbRealDatabaseTests
         var noSeasons = Assert.Single(catalog.Entries, e => e.Title == "The Office");
         Assert.True(noSeasons.IsTvSeries);
         Assert.Null(noSeasons.SeasonCount);
+
+        var attackOnTitan = Assert.Single(catalog.Entries, e => e.Title == "Ataque a los Titanes");
+        Assert.Contains("Animation", attackOnTitan.Genres);
+        Assert.DoesNotContain("Family", attackOnTitan.Genres);
+
+        var anneWithAnE = Assert.Single(catalog.Entries, e => e.Title == "Anne with an E");
+        Assert.Contains("Family", anneWithAnE.Genres);
+        Assert.DoesNotContain("Animation", anneWithAnE.Genres);
+
+        var portrait = Assert.Single(catalog.Entries, e => e.Title == "Retrato de una mujer en llamas");
+        Assert.Contains("History", portrait.Genres);
+
+        var silence = Assert.Single(catalog.Entries, e => e.Title == "Silencio");
+        Assert.Contains("History", silence.Genres);
     }
 }
