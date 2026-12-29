@@ -176,7 +176,8 @@
             <!-- Cast horizontal strip -->
             <StackPanel Margin="16,0" Spacing="8" IsVisible="{Binding HasCast}">
                 <TextBlock Text="Reparto" FontSize="16" FontWeight="SemiBold" />
-                <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                <ScrollViewer Name="CastScroll"
+                              HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding Cast}" Margin="0,0,0,14">
                         <ItemsControl.ItemsPanel>
