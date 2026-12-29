@@ -23,6 +23,23 @@
             <Setter Property="BorderBrush" Value="#1976D2" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
+        <Style Selector="Button.segment-btn">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#CCCCCC" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.segment-btn.tab-active">
+            <Setter Property="Background" Value="#331976D2" />
+            <Setter Property="BorderBrush" Value="#1976D2" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
         <Style Selector="ListBox#CatalogList ListBoxItem">
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
@@ -148,30 +165,51 @@
                         Padding="16,6" />
             </Grid>
 
-            <!-- Row 2: Media type filters + Advanced filter modal button -->
-            <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="8">
+            <!-- Row 2: Sort + Advanced filter modal + View mode toggle -->
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="6">
                 <Button Grid.Column="0"
-                        Content="Todas"
-                        Command="{Binding SetFilterCommand}"
-                        CommandParameter="All"
-                        Classes.tab-active="{Binding IsAllSelected}"
+                        Content="{Binding SortFieldLabel}"
+                        FontSize="13"
+                        ToolTip.Tip="Criterio de ordenamiento"
+                        AutomationProperties.Name="Criterio de ordenamiento"
                         CornerRadius="8"
-                        Padding="14,6" />
+                        Padding="12,6">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuItem Header="Fecha de adición"
+                                      Command="{Binding SetSortFieldCommand}"
+                                      CommandParameter="DateAdded"
+                                      ToggleType="Radio"
+                                      IsChecked="{Binding IsSortByDateAdded}" />
+                            <MenuItem Header="Año de estreno"
+                                      Command="{Binding SetSortFieldCommand}"
+                                      CommandParameter="ReleaseYear"
+                                      ToggleType="Radio"
+                                      IsChecked="{Binding IsSortByReleaseYear}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
                 <Button Grid.Column="1"
-                        Content="Películas"
-                        Command="{Binding SetFilterCommand}"
-                        CommandParameter="Movies"
-                        Classes.tab-active="{Binding IsMoviesSelected}"
+                        Command="{Binding ToggleSortDirectionCommand}"
+                        ToolTip.Tip="{Binding SortDirectionToolTip}"
+                        AutomationProperties.Name="{Binding SortDirectionToolTip}"
                         CornerRadius="8"
-                        Padding="14,6" />
+                        Padding="8,6">
+                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <PathIcon Width="15"
+                                  Height="15"
+                                  Data="M19,19H5V8H19M16,1V3H8V1H6V3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3H18V1M17,12H12V17H17V12Z" />
+                        <PathIcon Width="12"
+                                  Height="15"
+                                  IsVisible="{Binding IsSortDescending}"
+                                  Data="M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z" />
+                        <PathIcon Width="12"
+                                  Height="15"
+                                  IsVisible="{Binding IsSortAscending}"
+                                  Data="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z" />
+                    </StackPanel>
+                </Button>
                 <Button Grid.Column="2"
-                        Content="Series"
-                        Command="{Binding SetFilterCommand}"
-                        CommandParameter="Series"
-                        Classes.tab-active="{Binding IsSeriesSelected}"
-                        CornerRadius="8"
-                        Padding="14,6" />
-                <Button Grid.Column="3"
                         Command="{Binding OpenFilterModalCommand}"
                         Classes.filter-active="{Binding HasActiveFilters}"
                         HorizontalAlignment="Stretch"
@@ -184,84 +222,38 @@
                               Height="18"
                               Data="M14,12V19.88C14.04,20.18 13.94,20.5 13.71,20.71C13.32,21.1 12.69,21.1 12.3,20.71L10.29,18.7C10.06,18.47 9.96,18.16 10,17.87V12H9.97L4.21,4.62C3.87,4.19 3.95,3.56 4.38,3.22C4.57,3.08 4.78,3 5,3V3H19V3C19.22,3 19.43,3.08 19.62,3.22C20.05,3.56 20.13,4.19 19.79,4.62L14.03,12H14Z" />
                 </Button>
+                <Button Grid.Column="3"
+                        Command="{Binding SetViewModeCommand}"
+                        CommandParameter="Grid"
+                        Classes.tab-active="{Binding IsGridView}"
+                        ToolTip.Tip="Vista de cuadrícula"
+                        AutomationProperties.Name="Vista de cuadrícula"
+                        CornerRadius="8"
+                        Padding="10,6">
+                    <PathIcon Width="16"
+                              Height="16"
+                              Data="M3,3H8V8H3V3M9.5,3H14.5V8H9.5V3M16,3H21V8H16V3M3,9.5H8V14.5H3V9.5M9.5,9.5H14.5V14.5H9.5V9.5M16,9.5H21V14.5H16V9.5M3,16H8V21H3V16M9.5,16H14.5V21H9.5V16M16,16H21V21H16V16Z" />
+                </Button>
+                <Button Grid.Column="4"
+                        Command="{Binding SetViewModeCommand}"
+                        CommandParameter="List"
+                        Classes.tab-active="{Binding IsListView}"
+                        ToolTip.Tip="Vista de lista"
+                        AutomationProperties.Name="Vista de lista"
+                        CornerRadius="8"
+                        Padding="10,6">
+                    <PathIcon Width="16"
+                              Height="16"
+                              Data="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z" />
+                </Button>
             </Grid>
 
-            <!-- Row 3: Results counter + sort + view mode toggle & error -->
+            <!-- Row 3: Results counter & error -->
             <StackPanel Grid.Row="3" Spacing="4">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding StatusText}"
-                               VerticalAlignment="Center"
-                               FontSize="12"
-                               Opacity="0.7"
-                               TextTrimming="CharacterEllipsis" />
-                    <Button Grid.Column="1"
-                            Content="{Binding SortFieldLabel}"
-                            FontSize="12"
-                            ToolTip.Tip="Criterio de ordenamiento"
-                            AutomationProperties.Name="Criterio de ordenamiento"
-                            CornerRadius="8"
-                            Padding="10,6">
-                        <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Header="Fecha de adición"
-                                          Command="{Binding SetSortFieldCommand}"
-                                          CommandParameter="DateAdded"
-                                          ToggleType="Radio"
-                                          IsChecked="{Binding IsSortByDateAdded}" />
-                                <MenuItem Header="Año de estreno"
-                                          Command="{Binding SetSortFieldCommand}"
-                                          CommandParameter="ReleaseYear"
-                                          ToggleType="Radio"
-                                          IsChecked="{Binding IsSortByReleaseYear}" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
-                    <Button Grid.Column="2"
-                            Command="{Binding ToggleSortDirectionCommand}"
-                            ToolTip.Tip="{Binding SortDirectionToolTip}"
-                            AutomationProperties.Name="{Binding SortDirectionToolTip}"
-                            CornerRadius="8"
-                            Padding="8,6">
-                        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                            <PathIcon Width="14"
-                                      Height="14"
-                                      Data="M19,19H5V8H19M16,1V3H8V1H6V3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3H18V1M17,12H12V17H17V12Z" />
-                            <PathIcon Width="12"
-                                      Height="14"
-                                      IsVisible="{Binding IsSortDescending}"
-                                      Data="M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z" />
-                            <PathIcon Width="12"
-                                      Height="14"
-                                      IsVisible="{Binding IsSortAscending}"
-                                      Data="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z" />
-                        </StackPanel>
-                    </Button>
-                    <Button Grid.Column="3"
-                            Command="{Binding SetViewModeCommand}"
-                            CommandParameter="Grid"
-                            Classes.tab-active="{Binding IsGridView}"
-                            ToolTip.Tip="Vista de cuadrícula"
-                            AutomationProperties.Name="Vista de cuadrícula"
-                            CornerRadius="8"
-                            Padding="10,6">
-                        <PathIcon Width="16"
-                                  Height="16"
-                                  Data="M3,3H8V8H3V3M9.5,3H14.5V8H9.5V3M16,3H21V8H16V3M3,9.5H8V14.5H3V9.5M9.5,9.5H14.5V14.5H9.5V9.5M16,9.5H21V14.5H16V9.5M3,16H8V21H3V16M9.5,16H14.5V21H9.5V16M16,16H21V21H16V16Z" />
-                    </Button>
-                    <Button Grid.Column="4"
-                            Command="{Binding SetViewModeCommand}"
-                            CommandParameter="List"
-                            Classes.tab-active="{Binding IsListView}"
-                            ToolTip.Tip="Vista de lista"
-                            AutomationProperties.Name="Vista de lista"
-                            CornerRadius="8"
-                            Padding="10,6">
-                        <PathIcon Width="16"
-                                  Height="16"
-                                  Data="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z" />
-                    </Button>
-                </Grid>
+                <TextBlock Text="{Binding StatusText}"
+                           FontSize="12"
+                           Opacity="0.7"
+                           TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{Binding ErrorMessage}"
                            IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Foreground="IndianRed"
@@ -465,6 +457,36 @@
                                Foreground="White"
                                FontSize="17"
                                FontWeight="SemiBold" />
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Tipo de contenido" Foreground="#DDDDDD" FontSize="12" />
+                        <Border Background="#2C2C2C"
+                                BorderBrush="#444444"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="3">
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="2">
+                                <Button Grid.Column="0"
+                                        Content="Todas"
+                                        Command="{Binding SetDraftMediaTypeCommand}"
+                                        CommandParameter="All"
+                                        Classes="segment-btn"
+                                        Classes.tab-active="{Binding IsDraftAllSelected}" />
+                                <Button Grid.Column="1"
+                                        Content="Películas"
+                                        Command="{Binding SetDraftMediaTypeCommand}"
+                                        CommandParameter="Movies"
+                                        Classes="segment-btn"
+                                        Classes.tab-active="{Binding IsDraftMoviesSelected}" />
+                                <Button Grid.Column="2"
+                                        Content="Series"
+                                        Command="{Binding SetDraftMediaTypeCommand}"
+                                        CommandParameter="Series"
+                                        Classes="segment-btn"
+                                        Classes.tab-active="{Binding IsDraftSeriesSelected}" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
 
                     <StackPanel Spacing="4">
                         <TextBlock Text="Director" Foreground="#DDDDDD" FontSize="12" />

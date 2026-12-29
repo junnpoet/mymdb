@@ -32,7 +32,8 @@ public sealed record CatalogFilterCriteria
     public bool ExcludeWatched { get; init; }
 
     public bool HasAdvancedFilters =>
-        !string.IsNullOrWhiteSpace(Director)
+        MediaType != MediaTypeFilter.All
+        || !string.IsNullOrWhiteSpace(Director)
         || !string.IsNullOrWhiteSpace(Genre)
         || !string.IsNullOrWhiteSpace(CountryCode)
         || Year is not null

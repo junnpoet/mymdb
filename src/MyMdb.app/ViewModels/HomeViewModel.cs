@@ -42,6 +42,9 @@ public sealed partial class HomeViewModel : ViewModelBase
     public partial MediaTypeFilter SelectedMediaType { get; set; } = MediaTypeFilter.All;
 
     [ObservableProperty]
+    public partial MediaTypeFilter DraftMediaType { get; set; } = MediaTypeFilter.All;
+
+    [ObservableProperty]
     public partial bool IsGridView { get; set; } = true;
 
     [ObservableProperty]
@@ -103,9 +106,9 @@ public sealed partial class HomeViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
 
-    public bool IsAllSelected => SelectedMediaType == MediaTypeFilter.All;
-    public bool IsMoviesSelected => SelectedMediaType == MediaTypeFilter.Movies;
-    public bool IsSeriesSelected => SelectedMediaType == MediaTypeFilter.Series;
+    public bool IsDraftAllSelected => DraftMediaType == MediaTypeFilter.All;
+    public bool IsDraftMoviesSelected => DraftMediaType == MediaTypeFilter.Movies;
+    public bool IsDraftSeriesSelected => DraftMediaType == MediaTypeFilter.Series;
 
     public bool IsListView => !IsGridView;
 
@@ -161,11 +164,11 @@ public sealed partial class HomeViewModel : ViewModelBase
         OnPropertyChanged(nameof(SortDirectionToolTip));
     }
 
-    partial void OnSelectedMediaTypeChanged(MediaTypeFilter value)
+    partial void OnDraftMediaTypeChanged(MediaTypeFilter value)
     {
-        OnPropertyChanged(nameof(IsAllSelected));
-        OnPropertyChanged(nameof(IsMoviesSelected));
-        OnPropertyChanged(nameof(IsSeriesSelected));
+        OnPropertyChanged(nameof(IsDraftAllSelected));
+        OnPropertyChanged(nameof(IsDraftMoviesSelected));
+        OnPropertyChanged(nameof(IsDraftSeriesSelected));
     }
 
     partial void OnDraftDirectorTextChanged(string value) => OnPropertyChanged(nameof(HasDraftDirector));
@@ -276,27 +279,20 @@ public sealed partial class HomeViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task SetFilterAsync(string filter)
+    private void SetDraftMediaType(string filter)
     {
-        var parsed = filter switch
+        DraftMediaType = filter switch
         {
             "Movies" => MediaTypeFilter.Movies,
             "Series" => MediaTypeFilter.Series,
             _ => MediaTypeFilter.All,
         };
-
-        if (SelectedMediaType == parsed)
-        {
-            return;
-        }
-
-        SelectedMediaType = parsed;
-        await ApplyFiltersAsync();
     }
 
     [RelayCommand]
     private void OpenFilterModal()
     {
+        DraftMediaType = SelectedMediaType;
         DraftDirectorText = _selectedDirector?.Label ?? string.Empty;
         DraftGenreText = _selectedGenre?.Label ?? string.Empty;
         DraftCountryText = _selectedCountry?.Label ?? string.Empty;
@@ -314,6 +310,7 @@ public sealed partial class HomeViewModel : ViewModelBase
     [RelayCommand]
     private void ClearDraftFilters()
     {
+        DraftMediaType = MediaTypeFilter.All;
         DraftDirectorText = string.Empty;
         DraftGenreText = string.Empty;
         DraftCountryText = string.Empty;
@@ -339,6 +336,7 @@ public sealed partial class HomeViewModel : ViewModelBase
     [RelayCommand]
     private async Task ApplyFilterModalAsync()
     {
+        SelectedMediaType = DraftMediaType;
         _selectedDirector = ResolveOption(AvailableDirectors, DraftDirectorText);
         _selectedGenre = ResolveOption(AvailableGenres, DraftGenreText);
         _selectedCountry = ResolveOption(AvailableCountries, DraftCountryText);

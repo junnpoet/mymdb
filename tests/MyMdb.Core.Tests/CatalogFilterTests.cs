@@ -42,7 +42,7 @@ public sealed class CatalogFilterTests
     {
         var criteria = new CatalogFilterCriteria
         {
-            MediaType = MediaTypeFilter.Movies,
+            MediaType = MediaTypeFilter.All,
             SearchText = "dune",
         };
 
@@ -50,12 +50,15 @@ public sealed class CatalogFilterTests
     }
 
     [Theory]
-    [InlineData("Denis Villeneuve", null, null, null, false)]
-    [InlineData(null, "Sci-Fi", null, null, false)]
-    [InlineData(null, null, "AR", null, false)]
-    [InlineData(null, null, null, 2024, false)]
-    [InlineData(null, null, null, null, true)]
+    [InlineData(MediaTypeFilter.Movies, null, null, null, null, false)]
+    [InlineData(MediaTypeFilter.Series, null, null, null, null, false)]
+    [InlineData(MediaTypeFilter.All, "Denis Villeneuve", null, null, null, false)]
+    [InlineData(MediaTypeFilter.All, null, "Sci-Fi", null, null, false)]
+    [InlineData(MediaTypeFilter.All, null, null, "AR", null, false)]
+    [InlineData(MediaTypeFilter.All, null, null, null, 2024, false)]
+    [InlineData(MediaTypeFilter.All, null, null, null, null, true)]
     public void HasAdvancedFilters_IsTrueWhenAnyModalFilterIsSet(
+        MediaTypeFilter mediaType,
         string? director,
         string? genre,
         string? countryCode,
@@ -64,6 +67,7 @@ public sealed class CatalogFilterTests
     {
         var criteria = new CatalogFilterCriteria
         {
+            MediaType = mediaType,
             Director = director,
             Genre = genre,
             CountryCode = countryCode,
