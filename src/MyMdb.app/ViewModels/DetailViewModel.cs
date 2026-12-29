@@ -39,6 +39,7 @@ public sealed partial class DetailViewModel : ViewModelBase
     public bool HasPendingWatchedChange => IsWatched != _initialIsWatched;
 
     public string Title => Entry.Title;
+    public bool IsTvSeries => Entry.IsTvSeries;
     public string? OriginalTitle => Entry.OriginalTitle;
     public bool HasOriginalTitle => !string.IsNullOrWhiteSpace(Entry.OriginalTitle)
         && !string.Equals(Entry.OriginalTitle, Entry.Title, StringComparison.OrdinalIgnoreCase);

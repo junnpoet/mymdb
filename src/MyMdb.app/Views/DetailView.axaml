@@ -29,8 +29,23 @@
             <Border Height="190"
                     Background="#22808080"
                     ClipToBounds="True">
-                <Image Source="{Binding Backdrop}"
-                       Stretch="UniformToFill" />
+                <Grid>
+                    <StackPanel IsVisible="{Binding Backdrop, Converter={x:Static ObjectConverters.IsNull}}"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="6"
+                                Opacity="0.4">
+                        <PathIcon Width="36"
+                                  Height="36"
+                                  HorizontalAlignment="Center"
+                                  Data="M19,19H5V5H19M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M13.96,12.29L11.21,15.83L9.25,13.47L6.5,17H17.5L13.96,12.29Z" />
+                        <TextBlock Text="Sin imagen de fondo"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <Image Source="{Binding Backdrop}"
+                           Stretch="UniformToFill" />
+                </Grid>
             </Border>
 
             <!-- Header with Poster + primary info -->
@@ -41,8 +56,24 @@
                         CornerRadius="8"
                         ClipToBounds="True"
                         Background="#22808080">
-                    <Image Source="{Binding Poster}"
-                           Stretch="UniformToFill" />
+                    <Grid>
+                        <Grid IsVisible="{Binding Poster, Converter={x:Static ObjectConverters.IsNull}}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center">
+                            <PathIcon Width="32"
+                                      Height="32"
+                                      Opacity="0.35"
+                                      IsVisible="{Binding !IsTvSeries}"
+                                      Data="M18,4L20,8H17L15,4H13L15,8H12L10,4H8L10,8H7L5,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V4H18Z" />
+                            <PathIcon Width="32"
+                                      Height="32"
+                                      Opacity="0.35"
+                                      IsVisible="{Binding IsTvSeries}"
+                                      Data="M21,17H3V5H21M21,3H3A2,2 0 0,0 1,5V17A2,2 0 0,0 3,19H8V21H16V19H21A2,2 0 0,0 23,17V5A2,2 0 0,0 21,3Z" />
+                        </Grid>
+                        <Image Source="{Binding Poster}"
+                               Stretch="UniformToFill" />
+                    </Grid>
                 </Border>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
@@ -161,8 +192,17 @@
                                             CornerRadius="6"
                                             ClipToBounds="True"
                                             Background="#22808080">
-                                        <Image Source="{Binding Photo}"
-                                               Stretch="UniformToFill" />
+                                        <Grid>
+                                            <PathIcon IsVisible="{Binding Photo, Converter={x:Static ObjectConverters.IsNull}}"
+                                                      Width="38"
+                                                      Height="38"
+                                                      Opacity="0.35"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      Data="M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z" />
+                                            <Image Source="{Binding Photo}"
+                                                   Stretch="UniformToFill" />
+                                        </Grid>
                                     </Border>
                                     <TextBlock Text="{Binding Name}"
                                                FontSize="12"
