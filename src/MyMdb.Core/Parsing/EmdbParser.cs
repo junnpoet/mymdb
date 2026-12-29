@@ -10,6 +10,7 @@ public sealed class EmdbParser
     private const char RecordSeparator = '\u001e';
     private const int ImdbRatingOffset = 0x3E8; // 1000 => 0.0
     private const int FavoriteFlagMask = 32;
+    private const int VoiceActorIndexOffset = 9_999_999;
 
     public Catalog Parse(Stream stream)
     {
@@ -301,9 +302,16 @@ public sealed class EmdbParser
 
         for (var i = 0; i < indices.Length; i++)
         {
-            if (!int.TryParse(indices[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var actorIdx)
-                || actorIdx < 0
-                || actorIdx >= actors.Count)
+            if (!int.TryParse(indices[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var rawIndex))
+            {
+                continue;
+            }
+
+            var actorIdx = rawIndex >= VoiceActorIndexOffset
+                ? rawIndex - VoiceActorIndexOffset
+                : rawIndex;
+
+            if (actorIdx < 0 || actorIdx >= actors.Count)
             {
                 continue;
             }

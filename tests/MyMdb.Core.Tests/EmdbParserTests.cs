@@ -157,6 +157,44 @@ public sealed class EmdbParserTests
     }
 
     [Fact]
+    public void Parse_VoiceActorCastIndices_DecodesOffsetAndMixedCastCorrectly()
+    {
+        var json = $$"""
+        {
+            "version": "80",
+            "actors": [
+                { "id": "tmdb-1", "name": "Voice Zero" },
+                { "id": "tmdb-2", "name": "Voice One" },
+                { "id": "tmdb-3", "name": "Regular Two" }
+            ],
+            "movies": [{
+                "title": "Animated Show{{Rs}}{{Rs}}{{Rs}}-1",
+                "year": "2024{{Rs}}{{Rs}}24{{Rs}}#JP{{Rs}}0{{Rs}}0{{Rs}}@0{{Rs}}{{Rs}}-1{{Rs}}0{{Rs}}1{{Rs}}0{{Rs}}0{{Rs}}0{{Rs}}20{{Rs}}{{Rs}}",
+                "genres": "C#{{Rs}}1234567|0{{Rs}}20240420{{Rs}}{{Rs}}01@1@12{{Rs}}{{Rs}}0{{Rs}}{{Rs}}{{Rs}}{{Rs}}",
+                "cast": "9999999,10000000,2{{Rs}}Hero#12|Sidekick#12|Narrator#12|||",
+                "plot": "",
+                "tagline": "{{Rs}}{{Rs}}",
+                "rating": "3E8{{Rs}}00{{Rs}}00{{Rs}}00{{Rs}}00{{Rs}}{{Rs}}{{Rs}}0{{Rs}}0{{Rs}}999999000{{Rs}}"
+            }]
+        }
+        """;
+
+        var parser = new EmdbParser();
+        using var stream = ToUtf16LeStream(json);
+
+        var entry = Assert.Single(parser.Parse(stream).Entries);
+
+        Assert.Equal(3, entry.Cast.Count);
+        Assert.Equal("Voice Zero", entry.Cast[0].Name);
+        Assert.Equal("Hero", entry.Cast[0].Character);
+        Assert.Equal(12, entry.Cast[0].EpisodeCount);
+        Assert.Equal("Voice One", entry.Cast[1].Name);
+        Assert.Equal("Sidekick", entry.Cast[1].Character);
+        Assert.Equal("Regular Two", entry.Cast[2].Name);
+        Assert.Equal("Narrator", entry.Cast[2].Character);
+    }
+
+    [Fact]
     public void Parse_UnwatchedMovieWithoutRating_ReturnsNullOptionalFields()
     {
         var json = $$"""

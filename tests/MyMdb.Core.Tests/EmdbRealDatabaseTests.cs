@@ -71,6 +71,19 @@ public sealed class EmdbRealDatabaseTests
         var attackOnTitan = Assert.Single(catalog.Entries, e => e.Title == "Ataque a los Titanes");
         Assert.Contains("Animation", attackOnTitan.Genres);
         Assert.DoesNotContain("Family", attackOnTitan.Genres);
+        Assert.Equal(5, attackOnTitan.Cast.Count);
+        Assert.Equal("Marina Inoue", attackOnTitan.Cast[0].Name);
+        Assert.Equal("Armin Arlert", attackOnTitan.Cast[0].Character);
+        Assert.Equal("Yuki Kaji", attackOnTitan.Cast[2].Name);
+        Assert.Equal("Eren Yeager", attackOnTitan.Cast[2].Character);
+
+        var coraline = Assert.Single(catalog.Entries, e => e.Title == "Coraline y la puerta secreta");
+        Assert.Equal("Dakota Fanning", coraline.Cast[0].Name);
+        Assert.Equal("Coraline Jones", coraline.Cast[0].Character);
+
+        var akira = Assert.Single(catalog.Entries, e => e.Title == "Akira");
+        Assert.Equal("Mitsuo Iwata", akira.Cast[0].Name);
+        Assert.Equal("Taro Ishida", akira.Cast[3].Name);
 
         var anneWithAnE = Assert.Single(catalog.Entries, e => e.Title == "Anne with an E");
         Assert.Contains("Family", anneWithAnE.Genres);
