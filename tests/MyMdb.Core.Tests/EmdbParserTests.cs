@@ -195,6 +195,33 @@ public sealed class EmdbParserTests
     }
 
     [Fact]
+    public void Parse_InvalidJsonBackslashEscapesInEmdbStrings_SanitizesSafely()
+    {
+        var json = $$"""
+        {
+            "version": "80",
+            "movies": [{
+                "title": "Test Escape{{Rs}}{{Rs}}{{Rs}}-1",
+                "year": "2024{{Rs}}{{Rs}}100{{Rs}}#US{{Rs}}0{{Rs}}0{{Rs}}@0{{Rs}}C:\Movies\Test.mkv{{Rs}}-1{{Rs}}0{{Rs}}1{{Rs}}0{{Rs}}0{{Rs}}0{{Rs}}21{{Rs}}{{Rs}}",
+                "genres": "D{{Rs}}1234567|0{{Rs}}20240420{{Rs}}{{Rs}}1@0@0{{Rs}}{{Rs}}0{{Rs}}{{Rs}}{{Rs}}{{Rs}}",
+                "cast": "{{Rs}}",
+                "plot": "Hermano y \<DQ>The Real World\<DQ> de MTV.\nSegunda línea.",
+                "tagline": "{{Rs}}{{Rs}}",
+                "rating": "3E8{{Rs}}00{{Rs}}00{{Rs}}00{{Rs}}00{{Rs}}{{Rs}}{{Rs}}0{{Rs}}0{{Rs}}999999000{{Rs}}"
+            }]
+        }
+        """;
+
+        var parser = new EmdbParser();
+        using var stream = ToUtf16LeStream(json);
+
+        var entry = Assert.Single(parser.Parse(stream).Entries);
+
+        Assert.Equal("Hermano y \"The Real World\" de MTV.\nSegunda línea.", entry.Plot);
+        Assert.Equal(@"C:\Movies\Test.mkv", entry.Location);
+    }
+
+    [Fact]
     public void Parse_UnwatchedMovieWithoutRating_ReturnsNullOptionalFields()
     {
         var json = $$"""

@@ -23,7 +23,7 @@ public sealed class EmdbParser
             leaveOpen: true);
 
         var rawText = reader.ReadToEnd();
-        var sanitizedJson = rawText.Replace("\u001e", "\\u001e", StringComparison.Ordinal);
+        var sanitizedJson = SanitizeRawJson(rawText);
 
         var rawDb = JsonSerializer.Deserialize<EmdbRawDatabase>(sanitizedJson)
             ?? throw new InvalidDataException("Unable to deserialize EMDB database JSON.");
@@ -120,6 +120,88 @@ public sealed class EmdbParser
             Location = NullIfEmpty(GetPart(yearParts, 7)),
         };
     }
+
+    internal static string SanitizeRawJson(string rawText)
+    {
+        var sb = new StringBuilder(rawText.Length + 64);
+        var inString = false;
+
+        for (var i = 0; i < rawText.Length; i++)
+        {
+            var c = rawText[i];
+
+            if (!inString)
+            {
+                if (c == '"')
+                {
+                    inString = true;
+                }
+
+                sb.Append(c);
+                continue;
+            }
+
+            if (c == RecordSeparator)
+            {
+                sb.Append("\\u001e");
+                continue;
+            }
+
+            if (c == '"')
+            {
+                inString = false;
+                sb.Append(c);
+                continue;
+            }
+
+            if (c == '\\')
+            {
+                if (i + 1 >= rawText.Length)
+                {
+                    sb.Append("\\\\");
+                    continue;
+                }
+
+                var next = rawText[i + 1];
+                if (next is '"' or '\\' or '/' or 'b' or 'f' or 'n' or 'r' or 't')
+                {
+                    sb.Append('\\');
+                    sb.Append(next);
+                    i++;
+                    continue;
+                }
+
+                if (next == 'u'
+                    && i + 5 < rawText.Length
+                    && IsHexDigit(rawText[i + 2])
+                    && IsHexDigit(rawText[i + 3])
+                    && IsHexDigit(rawText[i + 4])
+                    && IsHexDigit(rawText[i + 5]))
+                {
+                    sb.Append("\\u");
+                    i++;
+                    continue;
+                }
+
+                if (rawText.AsSpan(i + 1).StartsWith("<DQ>", StringComparison.Ordinal))
+                {
+                    sb.Append("<DQ>");
+                    i += 4;
+                    continue;
+                }
+
+                sb.Append("\\\\");
+                continue;
+            }
+
+            sb.Append(c);
+        }
+
+        return sb.ToString();
+    }
+
+    private static bool IsHexDigit(char c) =>
+        c is (>= '0' and <= '9') or (>= 'a' and <= 'f') or (>= 'A' and <= 'F');
 
     private static string[] SplitParts(string? value) =>
         string.IsNullOrEmpty(value) ? [] : value.Split(RecordSeparator);

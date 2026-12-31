@@ -24,7 +24,7 @@ Concise architecture boundaries, EMDB format invariants, conventions, and workfl
 
 MyMDB both reads and selectively modifies `emdb.dat` (EMDB v80). Future work will expand both read coverage and write/patch support — follow these invariants strictly:
 
-- **Encoding & sanitization**: `emdb.dat` is **UTF-16 LE** (BOM `0xFF 0xFE`) containing JSON-like records with `0x1E` (`\u001e`) field separators and `<DQ>` escaped quotes.
+- **Encoding & sanitization**: `emdb.dat` is **UTF-16 LE** (BOM `0xFF 0xFE`) containing JSON-like records with `0x1E` (`\u001e`) field separators and `<DQ>` escaped quotes. EMDB can also emit invalid JSON backslash escapes inside strings (notably `\<DQ>` when source text had `\"`, or unescaped Windows paths); `EmdbParser.SanitizeRawJson` strips the stray `\` before `<DQ>` and escapes other invalid backslashes before deserialization.
 - **TV series detection**: Determined by the `#` marker in `genres[0]` (stripped from display genres), never by `genres[4]`.
 - **Genre codes (`genres[0]`)**: EMDB uses Dutch-origin single-character codes — notably `'C'` = `Animation` (*Cartoon*), `'I'` = `Family`, `'G'` = `History` (*Geschiedenis* / *Histórica*), `'K'` = `Comedy` (*Komedie*), and `'O'` = `War` (*Oorlog*).
 - **TV series season count**: Derived from the first `@`-delimited segment of `genres[4]` (`<seasonsRange>@<status>@<episodeCount>`), where single values (`"01"`) count as `1`, ranges (`"01-05"`) count as `end - start + 1`, comma-separated segments sum their counts, and empty values yield `null`.
